@@ -69,7 +69,8 @@ impl eframe::App for HoneycombApp {
             });
         });
         egui::CentralPanel::default().show(ctx, |ui| {
-            match self.current_page.as_str() {
+            let current_page = self.current_page.clone();
+            match current_page.as_str() {
                 "Home" => {
                     ui.heading("Welcome to your Honeycomb");
                     ui.label("Your personal digital ecosphere starts here.");
