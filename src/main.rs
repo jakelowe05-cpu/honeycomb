@@ -53,7 +53,10 @@ impl eframe::App for HoneycombApp {
                 Ok(peer) => {
                     self.selected_peer_id = peer.device_id.clone();
                     self.peer_nickname = peer.nickname.clone();
-                    self.pairing_status = "Connected securely. Give this device a friendly name below.".into();
+                    if let Some(address) = suggested_transfer_address(&peer.address) {
+                        self.peer_address = address;
+                    }
+                    self.pairing_status = "Connected securely. The backup address has been filled in automatically. Give this device a friendly name below.".into();
                     self.refresh_peers();
                 }
                 Err(message) => self.pairing_status = format!("Pairing failed: {message}"),
@@ -333,8 +336,12 @@ impl eframe::App for HoneycombApp {
                             }
                         });
                     if peer_selection_changed {
-                        self.peer_nickname = self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id)
-                            .map(|p| p.nickname.clone()).unwrap_or_default();
+                        if let Some(peer) = self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id) {
+                            self.peer_nickname = peer.nickname.clone();
+                            if let Some(address) = suggested_transfer_address(&peer.address) {
+                                self.peer_address = address;
+                            }
+                        }
                     }
                     ui.horizontal(|ui| {
                         ui.label("Friendly name");
@@ -478,6 +485,12 @@ impl eframe::App for HoneycombApp {
         });
         if self.auto_running { ctx.request_repaint_after(std::time::Duration::from_millis(500)); }
     }
+}
+
+fn suggested_transfer_address(address: &str) -> Option<String> {
+    let mut socket: std::net::SocketAddr = address.parse().ok()?;
+    socket.set_port(45821);
+    Some(socket.to_string())
 }
 
 fn format_bytes(bytes: u64) -> String {
