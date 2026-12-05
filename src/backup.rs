@@ -334,6 +334,23 @@ mod tests {
     }
 
     #[test]
+    fn restore_rejects_manifest_hash_mismatch() {
+        let root = temp_dir("hash-root");
+        let repo = temp_dir("hash-repo");
+        let restore = temp_dir("hash-restore");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("important.txt"), b"original contents").unwrap();
+        let (snapshot, _) = create_snapshot(&root, &repo, "a long test passphrase").unwrap();
+        let mut snapshots = read_snapshots(&repo, "a long test passphrase").unwrap();
+        snapshots.iter_mut().find(|s| s.id == snapshot.id).unwrap().files[0].sha256 = "00".repeat(32);
+        write_snapshots(&repo, &snapshots, "a long test passphrase").unwrap();
+        let result = restore_snapshot(&repo, &restore, "a long test passphrase", &snapshot.id);
+        assert!(result.is_err());
+        assert!(!restore.join("important.txt").exists());
+        fs::remove_dir_all(root).ok(); fs::remove_dir_all(repo).ok(); fs::remove_dir_all(restore).ok();
+    }
+
+    #[test]
     fn unchanged_files_are_reused() {
         let root = temp_dir("reuse-root");
         let repo = temp_dir("reuse-repo");
