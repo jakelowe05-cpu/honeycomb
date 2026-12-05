@@ -424,7 +424,13 @@ impl eframe::App for HoneycombApp {
                             self.transfer_status = format!("Waiting for a trusted device on {bind}… Keep Honeycomb open.");
                             std::thread::spawn(move || {
                                 let result = peer::receive_backup_repository(&bind, &destination, &passphrase)
-                                    .map(|path| format!("Encrypted replica received and verified: {}", path.display()))
+                                    .map(|path| match backup::folder_stats(&path) {
+                                        Ok(stats) => format!(
+                                            "Backup received and verified: {} files · {} stored at {}",
+                                            stats.files, format_bytes(stats.bytes), path.display()
+                                        ),
+                                        Err(_) => format!("Backup received and verified at {}", path.display()),
+                                    })
                                     .unwrap_or_else(|e| format!("Receiving backup failed: {e:#}"));
                                 passphrase.zeroize();
                                 let _ = tx.send(result);
