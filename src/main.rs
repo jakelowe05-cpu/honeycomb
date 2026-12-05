@@ -173,8 +173,8 @@ impl eframe::App for HoneycombApp {
                             });
                         ui.horizontal(|ui| {
                             ui.label("Time");
-                            ui.add(egui::DragValue::new(&mut self.schedule_hour).range(0..=23).suffix(" h"));
-                            ui.add(egui::DragValue::new(&mut self.schedule_minute).range(0..=59).suffix(" min"));
+                            ui.add(egui::DragValue::new(&mut self.schedule_hour).clamp_range(0..=23).suffix(" h"));
+                            ui.add(egui::DragValue::new(&mut self.schedule_minute).clamp_range(0..=59).suffix(" min"));
                         });
                         if ui.button(if self.auto_running { "Stop weekly backup" } else { "Start weekly backup" }).clicked() {
                             if self.auto_running { self.stop_automatic_backup(); } else { self.start_automatic_backup(); }
