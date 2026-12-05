@@ -273,6 +273,10 @@ pub fn receive_backup_repository(bind_address: &str, destination_parent: &Path, 
         bail!("Incoming backup exceeds this preview's supported limits.");
     }
 
+    // Refuse incoming data unless this sender has an explicit per-friend allocation
+    // on the selected destination and the drive still has enough real free space.
+    crate::storage::check_incoming(&destination_parent, &peer.device_id, header.total_bytes)?;
+
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let staging = destination_parent.join(format!(".honeycomb-staging-{stamp}"));
     fs::create_dir(&staging)?;
