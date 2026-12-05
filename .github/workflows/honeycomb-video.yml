@@ -1,0 +1,107 @@
+name: Honeycomb YouTube Launch Video
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/youtube-launch-video
+    paths:
+      - .github/workflows/honeycomb-video.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install video and narration tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install --upgrade pillow numpy
+
+      - name: Render Honeycomb advertisement
+        shell: bash
+        run: |
+          mkdir -p video-output frames
+          cat > render_ad.py <<'PY'
+          import math, os, subprocess, wave
+          import numpy as np
+          from PIL import Image, ImageDraw, ImageFont
+
+          W,H,FPS,DURATION = 1280,720,12,45
+          os.makedirs("frames", exist_ok=True)
+          bold=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",58)
+          regular=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",29)
+          small=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",21)
+          scenes=[
+            (0,7,"YOUR DIGITAL LIFE.","SHOULD BELONG TO YOU.",(16,29,26)),
+            (7,14,"WHAT IF WE BUILT","OUR OWN CLOUD?",(20,39,30)),
+            (14,22,"INTRODUCING","HONEYCOMB",(243,236,220)),
+            (22,30,"YOUR DEVICES.","YOUR PEOPLE.",(17,39,29)),
+            (30,37,"ENCRYPTED BACKUP.","A NETWORK BUILT ON TRUST.",(20,39,30)),
+            (37,45,"HONEYCOMB","JOIN THE FIRST TEST RELEASE",(243,236,220)),
+          ]
+          def hexagon(cx,cy,r):
+            return [(cx+r*math.cos(math.pi*j/3),cy+r*math.sin(math.pi*j/3)) for j in range(6)]
+          def frame(t):
+            s=next(x for x in scenes if x[0] <= t < x[1])
+            start,end,a,b,bg=s
+            im=Image.new("RGB",(W,H),bg); d=ImageDraw.Draw(im,"RGBA")
+            for k in range(25):
+              x=int((k*173+t*19)%(W+180))-90
+              y=int(70+(k*91)%570+14*math.sin(t*.5+k))
+              p=hexagon(x,y,20+(k%3)*7)
+              d.line(p+[p[0]],fill=(229,185,112,48),width=2)
+            if start in (7,22,30):
+              nodes=[(210,490),(425,380),(640,490),(855,380),(1070,490)]
+              for p,q in zip(nodes,nodes[1:]): d.line((p,q),fill=(235,194,124,160),width=4)
+              for x,y in nodes:
+                d.rounded_rectangle((x-42,y-30,x+42,y+30),radius=10,fill=(34,76,52,190),outline=(245,211,150,230),width=3)
+                d.rectangle((x-22,y-13,x+22,y+10),outline=(245,211,150,210),width=2)
+                d.line((x-9,y+18,x+9,y+18),fill=(245,211,150,210),width=2)
+            if start==14:
+              for ox,oy in [(-36,0),(0,-32),(36,0),(0,32)]:
+                p=hexagon(640+ox,478+oy,27); d.polygon(p,outline=(176,129,54,255),width=5)
+            dark=start in (14,37)
+            main=(39,67,47,255) if dark else (250,247,236,255)
+            sub=(93,115,80,255) if dark else (232,199,143,255)
+            def center(txt,y,font,color):
+              box=d.textbbox((0,0),txt,font=font)
+              d.text(((W-(box[2]-box[0]))/2,y),txt,font=font,fill=color)
+            center(a,210,bold,main); center(b,298,regular,sub)
+            if start==37: center("FREE  •  OPEN SOURCE  •  BUILT TO GROW",405,small,sub)
+            d.text((40,665),"HONEYCOMB",font=small,fill=(240,200,130,190))
+            d.text((W-285,665),"YOUR DIGITAL WORLD",font=small,fill=(240,200,130,190))
+            return im
+          for i in range(DURATION*FPS):
+            frame(i/FPS).save(f"frames/frame_{i:04d}.jpg",quality=86)
+
+          narration=("Think about how much of your life lives online. Your photos, your memories, your work. "
+            "What if you didn't have to depend on someone else's cloud? Introducing Honeycomb. "
+            "A free, open source project built around a simple idea: your devices, your people, your own digital world. "
+            "Connect with people you trust. Imagine encrypted backups shared across trusted devices, "
+            "helping people protect what matters. Honeycomb is just getting started. "
+            "Try the first test release and help shape what comes next. Your devices. Your people. Your Honeycomb.")
+          subprocess.run(["espeak-ng","-v","en-us+f3","-s","148","-w","voice.wav",narration],check=True)
+          subprocess.run(["ffmpeg","-y","-loglevel","error","-framerate",str(FPS),"-i","frames/frame_%04d.jpg",
+            "-i","voice.wav","-f","lavfi","-i","sine=frequency=110:duration=45",
+            "-filter_complex","[2:a]volume=0.035,lowpass=f=500,afade=t=in:st=0:d=2,afade=t=out:st=41:d=4[m];[1:a]volume=1.8,adelay=250|250[v];[v][m]amix=inputs=2:duration=longest:normalize=0[a]",
+            "-map","0:v:0","-map","[a]","-t","45","-c:v","libx264","-pix_fmt","yuv420p",
+            "-c:a","aac","-b:a","192k","-movflags","+faststart","video-output/Honeycomb_YouTube_Launch_Ad.mp4"],check=True)
+          PY
+          python render_ad.py
+          test -s video-output/Honeycomb_YouTube_Launch_Ad.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 video-output/Honeycomb_YouTube_Launch_Ad.mp4
+
+      - name: Upload finished MP4
+        uses: actions/upload-artifact@v5
+        with:
+          name: Honeycomb-YouTube-Launch-Video
+          path: video-output/Honeycomb_YouTube_Launch_Ad.mp4
+          retention-days: 30
