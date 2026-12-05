@@ -39,8 +39,13 @@ impl eframe::App for HoneycombApp {
         if let Some(rx) = &self.auto_rx {
             while let Ok(message) = rx.try_recv() { self.auto_status = message; }
         }
+        let mut transfer_finished = None;
         if let Some(rx) = &self.transfer_rx {
-            while let Ok(message) = rx.try_recv() { self.transfer_status = message; self.transfer_rx = None; }
+            if let Ok(message) = rx.try_recv() { transfer_finished = Some(message); }
+        }
+        if let Some(message) = transfer_finished {
+            self.transfer_status = message;
+            self.transfer_rx = None;
         }
         if self.device_status.is_empty() {
             match identity::identity_status() {
