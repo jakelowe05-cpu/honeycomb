@@ -199,7 +199,7 @@ impl eframe::App for HoneycombApp {
                                 if let Some(path) = rfd::FileDialog::new().pick_folder() { self.backup_repo = path.to_string_lossy().to_string(); }
                             }
                         });
-                        if ui.button("Show folder sizes").clicked() {
+                        if ui.button("Estimate folder sizes").clicked() {
                             let source = PathBuf::from(self.backup_source.trim());
                             let repo = PathBuf::from(self.backup_repo.trim());
                             let source_stats = backup::folder_stats(&source);
@@ -295,7 +295,7 @@ impl eframe::App for HoneycombApp {
                     });
                     ui.horizontal(|ui| {
                         ui.label("Wait for invitations on");
-                        ui.text_edit_singleline(&mut self.pair_bind_address);
+                        ui.add(egui::TextEdit::singleline(&mut self.pair_bind_address).hint_text("0.0.0.0:45820"));
                     });
                     ui.label("On the receiving computer, leave this as 0.0.0.0:45820.");
                     if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Accept invitation on this computer" }).clicked() {
@@ -306,7 +306,7 @@ impl eframe::App for HoneycombApp {
                     ui.heading("Connect to the other computer");
                     ui.horizontal(|ui| {
                         ui.label("Other computer address");
-                        ui.text_edit_singleline(&mut self.pair_peer_address);
+                        ui.add(egui::TextEdit::singleline(&mut self.pair_peer_address).hint_text("192.168.1.25:45820"));
                     });
                     ui.label("Add :45820 to the other computer’s local address. Find it in Windows Settings → Network & Internet → Wi-Fi or Ethernet → Properties.");
                     if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Connect using invitation code" }).clicked() {
@@ -343,7 +343,7 @@ impl eframe::App for HoneycombApp {
                     });
                     ui.horizontal(|ui| {
                         ui.label("Peer address");
-                        ui.text_edit_singleline(&mut self.peer_address);
+                        ui.add(egui::TextEdit::singleline(&mut self.peer_address).hint_text("192.168.1.25:45821"));
                     });
                     ui.label("Use the receiving computer's reachable address, for example 192.168.1.25:45821.");
 
@@ -359,6 +359,13 @@ impl eframe::App for HoneycombApp {
                             }
                         }
                     });
+                    if ui.button("Estimate backup transfer size").clicked() {
+                        self.backup_folder_summary = match backup::folder_stats(&PathBuf::from(self.backup_repo.trim())) {
+                            Ok(stats) => format!("Ready to send: {} encrypted files and metadata files · {}", stats.files, format_bytes(stats.bytes)),
+                            Err(error) => format!("Could not measure this backup folder: {error:#}"),
+                        };
+                    }
+                    if !self.backup_folder_summary.is_empty() { ui.label(&self.backup_folder_summary); }
                     ui.label("This computer's device passphrase");
                     ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
                     if ui.button("Send backup copy to selected device").clicked() {
@@ -395,7 +402,7 @@ impl eframe::App for HoneycombApp {
                     ui.label("Choose where to store the replica. Honeycomb will wait for one already-paired device and create a new folder without overwriting existing data.");
                     ui.horizontal(|ui| {
                         ui.label("Listen on");
-                        ui.text_edit_singleline(&mut self.transfer_bind_address);
+                        ui.add(egui::TextEdit::singleline(&mut self.transfer_bind_address).hint_text("0.0.0.0:45821"));
                     });
                     ui.label("Default LAN listener: 0.0.0.0:45821. Allow Honeycomb on private networks only if Windows Firewall asks.");
                     ui.label("This computer's device passphrase");
