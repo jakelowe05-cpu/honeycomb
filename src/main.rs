@@ -61,104 +61,72 @@ impl eframe::App for HoneycombApp {
 
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading("HONEYCOMB");
+                ui.heading(egui::RichText::new("honeycomb").size(24.0).strong().color(egui::Color32::from_rgb(47, 83, 62)));
                 ui.separator();
-                ui.label("Your data. Your devices. Your people.");
+                if self.current_page != "Home" && ui.button("⌂  Home").clicked() {
+                    self.current_page = "Home".into();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("LOCAL-FIRST • PREVIEW");
+                    if ui.button("⚙  Settings").clicked() { self.current_page = "Settings".into(); }
+                    ui.label(egui::RichText::new("YOUR DIGITAL HOME").small().strong().color(egui::Color32::from_rgb(100, 119, 103)));
                 });
-            });
-        });
-        egui::SidePanel::left("navigation").resizable(false).default_width(175.0).show(ctx, |ui| {
-            ui.add_space(8.0);
-            ui.heading("Your ecosphere");
-            ui.add_space(10.0);
-            for page in ["Home", "My Space", "People", "Files", "Settings"] {
-                let selected = self.current_page == page;
-                if ui.selectable_label(selected, page).clicked() { self.current_page = page.into(); }
-            }
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                ui.separator();
-                ui.small("Honeycomb is an early preview. Features marked planned are not implemented yet.");
             });
         });
         egui::CentralPanel::default().show(ctx, |ui| {
             let current_page = self.current_page.clone();
             match current_page.as_str() {
                 "Home" => {
-                    ui.add_space(18.0);
-                    ui.label(egui::RichText::new("YOUR PERSONAL SPACE").small().strong().color(egui::Color32::from_rgb(91, 123, 98)));
-                    ui.add_space(6.0);
-                    ui.heading(egui::RichText::new("Welcome home.").size(32.0).color(egui::Color32::from_rgb(35, 48, 39)));
-                    ui.label(egui::RichText::new("A calmer place for your files, memories, and the people you trust.").size(16.0).color(egui::Color32::from_rgb(91, 101, 91)));
-                    ui.add_space(22.0);
+                    ui.add_space(24.0);
+                    ui.label(egui::RichText::new("WELCOME TO HONEYCOMB").small().strong().color(egui::Color32::from_rgb(94, 128, 100)));
+                    ui.add_space(5.0);
+                    ui.heading(egui::RichText::new("Welcome to your world.").size(36.0).strong().color(egui::Color32::from_rgb(39, 59, 46)));
+                    ui.label(egui::RichText::new("Your people. Your memories. Your digital home.").size(17.0).color(egui::Color32::from_rgb(105, 116, 105)));
+                    ui.add_space(25.0);
 
-                    let backup_configured = !self.backup_source.trim().is_empty() && !self.backup_repo.trim().is_empty();
-                    egui::Frame::group(ui.style())
-                        .fill(egui::Color32::from_rgb(238, 244, 237))
-                        .rounding(egui::Rounding::same(12.0))
-                        .inner_margin(egui::Margin::same(18.0))
+                    let tiles = [
+                        ("⌂", "My Space", "Everything that's yours.", egui::Color32::from_rgb(218, 178, 112), "My Space"),
+                        ("♡", "My People", "Friends, family and community.", egui::Color32::from_rgb(225, 187, 171), "People"),
+                        ("▤", "My Files", "Your digital belongings.", egui::Color32::from_rgb(174, 199, 218), "Files"),
+                        ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(193, 211, 157), "Backup"),
+                        ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
+                        ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
+                    ];
+                    let gap = 14.0;
+                    let tile_width = ((ui.available_width() - gap * 2.0) / 3.0).max(150.0);
+                    egui::Grid::new("honeycomb_home_tiles")
+                        .num_columns(3)
+                        .spacing([gap, gap])
+                        .show(ui, |ui| {
+                            for (index, (symbol, title, description, fill, destination)) in tiles.iter().enumerate() {
+                                let label = egui::RichText::new(format!("{symbol}\n{title}\n{description}"))
+                                    .size(16.0).strong().color(egui::Color32::from_rgb(43, 54, 44));
+                                let response = ui.add_sized(
+                                    [tile_width, 142.0],
+                                    egui::Button::new(label)
+                                        .fill(*fill)
+                                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(70, 80, 65, 35)))
+                                        .rounding(egui::Rounding::same(16.0))
+                                );
+                                if response.clicked() { self.current_page = (*destination).into(); }
+                                if index % 3 == 2 { ui.end_row(); }
+                            }
+                        });
+                    ui.add_space(18.0);
+                    egui::Frame::none()
+                        .fill(egui::Color32::from_rgb(238, 242, 234))
+                        .rounding(egui::Rounding::same(14.0))
+                        .inner_margin(egui::Margin::symmetric(18.0, 13.0))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
+                                ui.label(egui::RichText::new("⌘").size(25.0).color(egui::Color32::from_rgb(79, 112, 83)));
                                 ui.vertical(|ui| {
-                                    ui.label(egui::RichText::new("A little peace of mind").size(19.0).strong());
-                                    ui.add_space(4.0);
-                                    if backup_configured {
-                                        ui.label("Your backup folders are selected. Open Backup to create or restore a snapshot.");
-                                    } else {
-                                        ui.label("Start by choosing a folder you would like Honeycomb to protect.");
-                                    }
-                                    ui.add_space(10.0);
-                                    if ui.button(egui::RichText::new(if backup_configured { "Go to my backups" } else { "Set up my first backup  →" }).strong()).clicked() {
-                                        self.current_page = "Backup".into();
-                                    }
-                                });
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    ui.label(egui::RichText::new("⌂").size(48.0).color(egui::Color32::from_rgb(91, 123, 98)));
+                                    ui.label(egui::RichText::new("A space that belongs to you").strong().size(16.0));
+                                    ui.label("Build your own corner of Honeycomb, then invite the people you trust.");
                                 });
                             });
-                        });
-
-                    ui.add_space(18.0);
-                    ui.label(egui::RichText::new("YOUR HONEYCOMB").small().strong().color(egui::Color32::from_rgb(91, 123, 98)));
-                    ui.add_space(8.0);
-                    egui::Grid::new("home_overview").num_columns(2).spacing([12.0, 12.0]).show(ui, |ui| {
-                        egui::Frame::group(ui.style())
-                            .rounding(egui::Rounding::same(10.0))
-                            .inner_margin(egui::Margin::same(14.0))
-                            .show(ui, |ui| {
-                                ui.set_min_width(245.0);
-                                ui.heading("My backups");
-                                ui.label(if backup_configured { "Folders selected" } else { "Not set up yet" });
-                                ui.add_space(6.0);
-                                if ui.small_button("Manage backups  →").clicked() { self.current_page = "Backup".into(); }
-                            });
-                        egui::Frame::group(ui.style())
-                            .rounding(egui::Rounding::same(10.0))
-                            .inner_margin(egui::Margin::same(14.0))
-                            .show(ui, |ui| {
-                                ui.set_min_width(245.0);
-                                ui.heading("My devices");
-                                ui.label(if self.device_id.is_empty() { "This device is not registered yet" } else { "This device has a local identity" });
-                                ui.add_space(6.0);
-                                if ui.small_button("Manage devices  →").clicked() { self.current_page = "My Network".into(); }
-                            });
-                        ui.end_row();
-                    });
-                    ui.add_space(18.0);
-                    egui::Frame::group(ui.style())
-                        .rounding(egui::Rounding::same(10.0))
-                        .inner_margin(egui::Margin::same(14.0))
-                        .show(ui, |ui| {
-                            ui.heading("Built around you");
-                            ui.label("Your files stay on your devices. Honeycomb is being built to let you create a trusted network with the people you choose.");
-                            ui.add_space(5.0);
-                            ui.weak("This is an early preview. Automatic peer replication and community features are not available yet.");
                         });
                     ui.add_space(10.0);
-                    ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                        ui.weak("Make yourself at home. You can find the detailed controls in each section.");
-                    });
+                    ui.weak("Honeycomb is an early preview. Some destinations are still being built.");
                 }
                 "My Space" => {
                     ui.add_space(12.0);
