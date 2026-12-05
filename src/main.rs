@@ -282,37 +282,45 @@ impl eframe::App for HoneycombApp {
                         }
                     }
                     ui.separator();
-                    ui.heading("Invite someone you trust");
-                    ui.label("One computer creates a one-time invitation code. Share it privately. Each person keeps their own device passphrase; it is never sent.");
+                    ui.heading("1. Invite a friend — this computer");
+                    ui.label("Use this section on the computer that will WAIT for the connection.");
+                    ui.label("STEP A — Create a one-time invitation code");
                     ui.horizontal(|ui| {
-                        ui.label("Invitation code");
-                        ui.text_edit_singleline(&mut self.pairing_code);
-                        if ui.button("Generate code").clicked() {
+                        ui.add(egui::TextEdit::singleline(&mut self.pairing_code)
+                            .desired_width(250.0)
+                            .hint_text("Your invitation code appears here"));
+                        if ui.button("Generate invitation code").clicked() {
                             self.pairing_code = pairing::generate_pairing_code();
-                            self.pairing_status = "Share this code with the other person using a private message or call.".into();
+                            self.pairing_status = "Invitation created. Copy it and share it privately with your friend.".into();
                         }
-                        if !self.pairing_code.is_empty() && ui.button("Copy code").clicked() {
+                        if !self.pairing_code.is_empty() && ui.button("Copy invitation code").clicked() {
                             ui.output_mut(|output| output.copied_text = self.pairing_code.clone());
-                            self.pairing_status = "Invitation code copied.".into();
+                            self.pairing_status = "Invitation code copied. Send it privately to your friend.".into();
                         }
                     });
-                    ui.horizontal(|ui| {
-                        ui.label("Wait for invitations on");
-                        ui.add(egui::TextEdit::singleline(&mut self.pair_bind_address).hint_text("0.0.0.0:45820"));
-                    });
-                    ui.label("On the receiving computer, leave this as 0.0.0.0:45820.");
-                    if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Accept invitation on this computer" }).clicked() {
+                    ui.label("STEP B — Start waiting for your friend");
+                    ui.label("Local listening port (leave unchanged):");
+                    ui.add(egui::TextEdit::singleline(&mut self.pair_bind_address)
+                        .desired_width(220.0)
+                        .hint_text("0.0.0.0:45820"));
+                    ui.label("This is a listening setting, NOT the address you give your friend.");
+                    if ui.button(if self.pairing_running { "Waiting for connection…" } else { "Start waiting for friend" }).clicked() {
                         self.start_pairing(true);
                     }
 
                     ui.separator();
-                    ui.heading("Connect to the other computer");
-                    ui.horizontal(|ui| {
-                        ui.label("Other computer address");
-                        ui.add(egui::TextEdit::singleline(&mut self.pair_peer_address).hint_text("192.168.1.25:45820"));
-                    });
-                    ui.label("Add :45820 to the other computer’s local address. Find it in Windows Settings → Network & Internet → Wi-Fi or Ethernet → Properties.");
-                    if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Connect using invitation code" }).clicked() {
+                    ui.heading("2. Join a friend — this computer");
+                    ui.label("Use this section on the computer that will START the connection.");
+                    ui.label("STEP A — Enter the invitation code your friend sent you");
+                    ui.add(egui::TextEdit::singleline(&mut self.pairing_code)
+                        .desired_width(320.0)
+                        .hint_text("Paste your friend's invitation code here"));
+                    ui.label("STEP B — Enter your friend's reachable internet address");
+                    ui.add(egui::TextEdit::singleline(&mut self.pair_peer_address)
+                        .desired_width(320.0)
+                        .hint_text("Example: 203.0.113.25:45820"));
+                    ui.label("This is NOT the invitation code. Your friend must provide a reachable public address and configure their router/firewall. Private addresses like 192.168.x.x only work on the same local network.");
+                    if ui.button(if self.pairing_running { "Connecting…" } else { "Connect to friend's Honeycomb" }).clicked() {
                         self.start_pairing(false);
                     }
                     if !self.pairing_status.is_empty() { ui.label(&self.pairing_status); }
