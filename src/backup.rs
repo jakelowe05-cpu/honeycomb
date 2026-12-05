@@ -264,21 +264,41 @@ pub fn list_snapshots(repo: &Path, passphrase: &str) -> Result<Vec<Snapshot>> {
     read_snapshots(repo, passphrase)
 }
 
-pub fn start_auto_backup(source: PathBuf, repo: PathBuf, passphrase: String, stop: Arc<AtomicBool>, tx: mpsc::Sender<String>) {
+/// Runs a backup once per selected local weekday/time. If the source or repository
+/// is temporarily unavailable after the scheduled time, it retries every minute.
+pub fn start_weekly_backup(
+    source: PathBuf,
+    repo: PathBuf,
+    passphrase: String,
+    weekday: u32,
+    hour: u32,
+    minute: u32,
+    stop: Arc<AtomicBool>,
+    tx: mpsc::Sender<String>,
+) {
     thread::spawn(move || {
-        let mut last_fingerprint = String::new();
+        let mut last_run_date = String::new();
         while !stop.load(Ordering::Relaxed) {
-            let fingerprint = match directory_fingerprint(&source) {
-                Ok(v) => v,
-                Err(e) => { let _ = tx.send(format!("Backup scan failed: {e:#}")); break; }
-            };
-            if fingerprint != last_fingerprint {
-                match create_snapshot(&source, &repo, &passphrase) {
-                    Ok((snapshot, summary)) => {
-                        last_fingerprint = fingerprint;
-                        let _ = tx.send(format!("Snapshot {} created: {} files, {} encrypted, {} reused.", snapshot.id, summary.scanned, summary.encrypted, summary.reused));
+            let now = chrono::Local::now();
+            let date = now.format("%Y-%m-%d").to_string();
+            let scheduled = now.weekday().num_days_from_monday() == weekday
+                && (now.hour(), now.minute()) >= (hour, minute);
+            if scheduled && last_run_date != date {
+                if !source.is_dir() {
+                    let _ = tx.send("Weekly backup is due, but the source folder is unavailable. Will retry while this device is running.".into());
+                } else {
+                    match create_snapshot(&source, &repo, &passphrase) {
+                        Ok((snapshot, summary)) => {
+                            last_run_date = date;
+                            let _ = tx.send(format!(
+                                "Weekly snapshot {} created: {} files, {} encrypted, {} unchanged/reused.",
+                                snapshot.id, summary.scanned, summary.encrypted, summary.reused
+                            ));
+                        }
+                        Err(e) => {
+                            let _ = tx.send(format!("Weekly backup failed and will retry: {e:#}"));
+                        }
                     }
-                    Err(e) => { let _ = tx.send(format!("Backup failed: {e:#}")); break; }
                 }
             }
             for _ in 0..60 {
