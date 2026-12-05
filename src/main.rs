@@ -192,7 +192,10 @@ impl eframe::App for HoneycombApp {
                             ui.label("Folder to protect");
                             ui.text_edit_singleline(&mut self.backup_source);
                             if ui.button("Browse…").clicked() {
-                                if let Some(path) = rfd::FileDialog::new().pick_folder() { self.backup_source = path.to_string_lossy().to_string(); }
+                                if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                                    self.backup_source = path.to_string_lossy().to_string();
+                                    self.refresh_backup_estimate();
+                                }
                             }
                         });
                         ui.horizontal(|ui| {
@@ -202,21 +205,14 @@ impl eframe::App for HoneycombApp {
                                 if let Some(path) = rfd::FileDialog::new().pick_folder() { self.backup_repo = path.to_string_lossy().to_string(); }
                             }
                         });
-                        if ui.button("Estimate folder sizes").clicked() {
-                            let source = PathBuf::from(self.backup_source.trim());
-                            let repo = PathBuf::from(self.backup_repo.trim());
-                            let source_stats = backup::folder_stats(&source);
-                            let repo_stats = if repo.is_dir() { backup::folder_stats(&repo) } else { Ok(backup::FolderStats::default()) };
-                            self.backup_folder_summary = match (source_stats, repo_stats) {
-                                (Ok(source_stats), Ok(repo_stats)) => format!(
-                                    "Selected folder: {} files · {}    |    Backup repository: {} files · {}",
-                                    source_stats.files, format_bytes(source_stats.bytes), repo_stats.files, format_bytes(repo_stats.bytes)
-                                ),
-                                (Err(error), _) => format!("Could not measure selected folder: {error:#}"),
-                                (_, Err(error)) => format!("Could not measure backup repository: {error:#}"),
-                            };
+                        if ui.button("Check full backup size").clicked() { self.refresh_backup_estimate(); }
+                        if !self.backup_folder_summary.is_empty() {
+                            egui::Frame::group(ui.style()).rounding(egui::Rounding::same(8.0))
+                                .inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
+                                    ui.label(egui::RichText::new(&self.backup_folder_summary).strong());
+                                    ui.weak("This is the space needed for the first complete copy, before small encryption and manifest overhead. Later snapshots reuse unchanged files.");
+                                });
                         }
-                        if !self.backup_folder_summary.is_empty() { ui.label(&self.backup_folder_summary); }
                         ui.label("Backup passphrase (minimum 12 characters)");
                         ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
                         ui.label("Confirm passphrase");
@@ -329,6 +325,20 @@ impl eframe::App for HoneycombApp {
                     ui.separator();
                     ui.heading("Trusted devices");
                     ui.label("Pairing is required on both computers before either can send a backup.");
+                    egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0))
+                        .inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                            ui.heading("Set up storage for a friend");
+                            ui.label("Before sending a complete copy, check the size of the folder you protect. The receiving friend chooses a folder on their own computer with at least this much free space.");
+                            let source = PathBuf::from(self.backup_source.trim());
+                            match backup::folder_stats(&source) {
+                                Ok(stats) => {
+                                    ui.label(egui::RichText::new(format!("Complete first copy: {} files · {}", stats.files, format_bytes(stats.bytes))).strong());
+                                    ui.weak("Allow a little extra room for encryption metadata and future changes. This size is measured from your selected source folder.");
+                                }
+                                Err(_) => ui.label("Choose a folder on the Backup page to calculate the complete copy size."),
+                            }
+                            if ui.button("Open backup setup").clicked() { self.current_page = "Backup".into(); }
+                        });
                     ui.horizontal(|ui| {
                         if ui.button("Refresh trusted devices").clicked() { self.refresh_peers(); }
                         ui.label(format!("{} trusted device(s)", self.paired_peers.len()));
@@ -415,7 +425,7 @@ impl eframe::App for HoneycombApp {
 
                     ui.separator();
                     ui.heading("Receive an encrypted backup copy");
-                    ui.label("Choose where to store the replica. Honeycomb will wait for one already-paired device and create a new folder without overwriting existing data.");
+                    ui.label("Choose a folder on this computer with enough free space for the complete copy shown by your friend. Honeycomb creates a new replica folder and never overwrites existing data.");
                     ui.horizontal(|ui| {
                         ui.label("Listen on");
                         ui.add(egui::TextEdit::singleline(&mut self.transfer_bind_address).hint_text("0.0.0.0:45821"));
@@ -543,6 +553,29 @@ impl HoneycombApp {
             passphrase.zeroize();
             let _ = tx.send(result);
         });
+    }
+
+    fn refresh_backup_estimate(&mut self) {
+        let source = PathBuf::from(self.backup_source.trim());
+        let repo = PathBuf::from(self.backup_repo.trim());
+        match backup::folder_stats(&source) {
+            Ok(stats) => {
+                let overhead = (stats.files as u64).saturating_mul(128).saturating_add(1024 * 1024);
+                let required = stats.bytes.saturating_add(overhead);
+                let repo_stats = if repo.is_dir() { backup::folder_stats(&repo).ok() } else { None };
+                self.backup_folder_summary = match repo_stats {
+                    Some(existing) => format!(
+                        "Complete first copy: about {} for {} files. Current repository: {}.",
+                        format_bytes(required), stats.files, format_bytes(existing.bytes)
+                    ),
+                    None => format!(
+                        "Complete first copy: about {} for {} files. Choose a separate repository folder to store it.",
+                        format_bytes(required), stats.files
+                    ),
+                };
+            }
+            Err(error) => self.backup_folder_summary = format!("Choose a valid source folder to calculate its size: {error:#}"),
+        }
     }
 
     fn save_selected_peer_name(&mut self) {
