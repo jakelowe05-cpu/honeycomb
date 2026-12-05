@@ -2,6 +2,7 @@ mod backup;
 mod identity;
 mod pairing;
 mod peer;
+mod storage;
 mod vault;
 
 use eframe::egui;
