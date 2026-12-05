@@ -35,6 +35,8 @@ struct HoneycombApp {
     paired_peers: Vec<pairing::PeerInfo>,
     selected_peer_id: String,
     peer_nickname: String,
+    storage_destination: String,
+    storage_status: String,
     pairing_rx: Option<mpsc::Receiver<Result<pairing::PeerInfo, String>>>,
     pairing_running: bool,
     backup_folder_summary: String,
@@ -375,6 +377,36 @@ impl eframe::App for HoneycombApp {
                     ui.label("Use the receiving computer's reachable address, for example 192.168.1.25:45821.");
 
                     ui.separator();
+                    ui.heading("Friend storage allocation");
+                    ui.label("Set this up when you add a friend. Their computer stores the encrypted copy in the folder selected here.");
+                    let source_stats = backup::folder_stats(&PathBuf::from(self.backup_source.trim()));
+                    if let Ok(stats) = source_stats {
+                        let base = stats.bytes.saturating_add((stats.files as u64).saturating_mul(128)).saturating_add(1024 * 1024);
+                        let allocation = base.saturating_add(base / 4);
+                        ui.label(egui::RichText::new(format!("Suggested allocation: {} (complete first copy plus 25% growth room)", format_bytes(allocation))).strong());
+                        ui.label("Select a folder on the computer that will STORE this friend's encrypted backup. Keep at least 1 GiB additional free space.");
+                        if ui.button("Choose storage folder and reserve capacity").clicked() {
+                            if self.selected_peer_id.is_empty() {
+                                self.storage_status = "Pair with and select a friend first.".into();
+                            } else if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                                match storage::configure(&folder, &self.selected_peer_id, allocation) {
+                                    Ok(reservation) => {
+                                        self.storage_destination = reservation.destination.clone();
+                                        self.storage_status = format!("Allocation saved for this friend: {} at {}", format_bytes(reservation.reserved_bytes), reservation.destination);
+                                    }
+                                    Err(error) => self.storage_status = format!("Could not allocate storage: {error:#}"),
+                                }
+                            }
+                        }
+                    } else {
+                        ui.label("Choose your protected source folder on the Backup page first to calculate the friend's allocation.");
+                    }
+                    if !self.storage_destination.is_empty() {
+                        ui.weak(format!("Storage location: {}", self.storage_destination));
+                    }
+                    if !self.storage_status.is_empty() { ui.label(&self.storage_status); }
+
+                    ui.separator();
                     ui.heading("Send an encrypted backup copy");
                     ui.label("Choose the Honeycomb backup repository you created on the Backup page. Its encrypted files and manifest are sent; your backup passphrase is not.");
                     ui.horizontal(|ui| {
@@ -426,7 +458,7 @@ impl eframe::App for HoneycombApp {
 
                     ui.separator();
                     ui.heading("Receive an encrypted backup copy");
-                    ui.label("Choose a folder on this computer with enough free space for the complete copy shown by your friend. Honeycomb creates a new replica folder and never overwrites existing data.");
+                    ui.label("Honeycomb receives only from a trusted friend with a saved storage allocation. Choose that allocation's folder above before waiting for a backup.");
                     ui.horizontal(|ui| {
                         ui.label("Listen on");
                         ui.add(egui::TextEdit::singleline(&mut self.transfer_bind_address).hint_text("0.0.0.0:45821"));
@@ -434,28 +466,26 @@ impl eframe::App for HoneycombApp {
                     ui.label("Default LAN listener: 0.0.0.0:45821. Allow Honeycomb on private networks only if Windows Firewall asks.");
                     ui.label("This computer's device passphrase");
                     ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
-                    if ui.button("Choose destination and wait for backup").clicked() {
+                    if ui.button("Wait for allocated encrypted backup").clicked() {
                         if self.transfer_rx.is_some() {
                             self.transfer_status = "A peer transfer is already running.".into();
+                        } else if self.selected_peer_id.is_empty() {
+                            self.transfer_status = "Select the friend whose storage allocation you configured.".into();
+                        } else if self.storage_destination.is_empty() {
+                            self.transfer_status = "Set up this friend's storage allocation before receiving a backup.".into();
                         } else if self.backup_passphrase.len() < 12 {
                             self.transfer_status = "Enter the passphrase that unlocks this device identity.".into();
-                        } else if let Some(destination) = rfd::FileDialog::new().pick_folder() {
-                            let bind = if self.transfer_bind_address.trim().is_empty() {
-                                "0.0.0.0:45821".to_owned()
-                            } else {
-                                self.transfer_bind_address.trim().to_owned()
-                            };
+                        } else {
+                            let destination = PathBuf::from(self.storage_destination.trim());
+                            let bind = if self.transfer_bind_address.trim().is_empty() { "0.0.0.0:45821".to_owned() } else { self.transfer_bind_address.trim().to_owned() };
                             let mut passphrase = std::mem::take(&mut self.backup_passphrase);
                             let (tx, rx) = mpsc::channel();
                             self.transfer_rx = Some(rx);
-                            self.transfer_status = format!("Waiting for a trusted device on {bind}… Keep Honeycomb open.");
+                            self.transfer_status = format!("Waiting for the selected friend on {bind}… Keep Honeycomb open.");
                             std::thread::spawn(move || {
                                 let result = peer::receive_backup_repository(&bind, &destination, &passphrase)
                                     .map(|path| match backup::folder_stats(&path) {
-                                        Ok(stats) => format!(
-                                            "Backup received and verified: {} files · {} stored at {}",
-                                            stats.files, format_bytes(stats.bytes), path.display()
-                                        ),
+                                        Ok(stats) => format!("Backup received and verified: {} files · {} stored at {}", stats.files, format_bytes(stats.bytes), path.display()),
                                         Err(_) => format!("Backup received and verified at {}", path.display()),
                                     })
                                     .unwrap_or_else(|e| format!("Receiving backup failed: {e:#}"));
