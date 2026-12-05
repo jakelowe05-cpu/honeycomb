@@ -31,6 +31,7 @@ struct HoneycombApp {
     pairing_code: String,
     pairing_status: String,
     paired_peers: Vec<pairing::PeerInfo>,
+    selected_peer_id: String,
     transfer_bind_address: String,
     transfer_status: String,
     transfer_rx: Option<mpsc::Receiver<String>>,
@@ -282,42 +283,105 @@ impl eframe::App for HoneycombApp {
                     if self.paired_peers.is_empty() { ui.weak("No trusted devices paired yet."); }
                     for peer in &self.paired_peers { ui.label(format!("{} • {}", peer.device_id, peer.address)); }
                     ui.separator();
-                    ui.heading("Encrypted backup transfer (experimental)");
-                    ui.label("Send an existing .hny encrypted file to a trusted peer, or receive one. This is a one-time file transfer, not automatic backup replication.");
+                    ui.heading("Trusted devices");
+                    ui.label("Pairing is required on both computers before either can send a backup.");
                     ui.horizontal(|ui| {
-                        ui.label("Receive on");
+                        if ui.button("Refresh trusted devices").clicked() { self.refresh_peers(); }
+                        ui.label(format!("{} trusted device(s)", self.paired_peers.len()));
+                    });
+                    egui::ComboBox::from_label("Choose trusted device")
+                        .selected_text(if self.selected_peer_id.is_empty() { "Select a paired device".to_owned() } else { self.selected_peer_id.clone() })
+                        .show_ui(ui, |ui| {
+                            for peer in &self.paired_peers {
+                                ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), peer.device_id.clone());
+                            }
+                        });
+                    ui.horizontal(|ui| {
+                        ui.label("Peer address");
+                        ui.text_edit_singleline(&mut self.peer_address);
+                    });
+                    ui.label("Use the receiving computer's reachable address, for example 192.168.1.25:45821.");
+
+                    ui.separator();
+                    ui.heading("Send an encrypted backup copy");
+                    ui.label("Choose the Honeycomb backup repository you created on the Backup page. Its encrypted files and manifest are sent; your backup passphrase is not.");
+                    ui.horizontal(|ui| {
+                        ui.label("Backup repository");
+                        ui.text_edit_singleline(&mut self.backup_repo);
+                        if ui.button("Browse…").clicked() {
+                            if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                                self.backup_repo = path.to_string_lossy().to_string();
+                            }
+                        }
+                    });
+                    ui.label("This computer's device passphrase");
+                    ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
+                    if ui.button("Send backup copy to selected device").clicked() {
+                        if self.transfer_rx.is_some() {
+                            self.transfer_status = "A peer transfer is already running.".into();
+                        } else if self.selected_peer_id.is_empty() {
+                            self.transfer_status = "Choose a trusted device first.".into();
+                        } else if self.peer_address.trim().is_empty() {
+                            self.transfer_status = "Enter the receiving computer's address and port.".into();
+                        } else if !PathBuf::from(self.backup_repo.trim()).join("manifest.hny").is_file() {
+                            self.transfer_status = "Choose a Honeycomb backup repository containing manifest.hny.".into();
+                        } else if self.backup_passphrase.len() < 12 {
+                            self.transfer_status = "Enter the passphrase that unlocks this device identity.".into();
+                        } else {
+                            let repository = PathBuf::from(self.backup_repo.trim());
+                            let address = self.peer_address.clone();
+                            let peer_id = self.selected_peer_id.clone();
+                            let mut passphrase = std::mem::take(&mut self.backup_passphrase);
+                            let (tx, rx) = mpsc::channel();
+                            self.transfer_rx = Some(rx);
+                            self.transfer_status = "Connecting securely and sending encrypted backup files…".into();
+                            std::thread::spawn(move || {
+                                let result = peer::send_backup_repository(&repository, &address, &peer_id, &passphrase)
+                                    .map(|_| "Backup copy sent and acknowledged by the trusted device.".to_owned())
+                                    .unwrap_or_else(|e| format!("Backup transfer failed: {e:#}"));
+                                passphrase.zeroize();
+                                let _ = tx.send(result);
+                            });
+                        }
+                    }
+
+                    ui.separator();
+                    ui.heading("Receive an encrypted backup copy");
+                    ui.label("Choose where to store the replica. Honeycomb will wait for one already-paired device and create a new folder without overwriting existing data.");
+                    ui.horizontal(|ui| {
+                        ui.label("Listen on");
                         ui.text_edit_singleline(&mut self.transfer_bind_address);
-                        if ui.button("Start receiving").clicked() {
-                            if self.transfer_rx.is_some() {
-                                self.transfer_status = "A receive operation is already running.".into();
-                            } else if self.transfer_bind_address.trim().is_empty() {
-                                self.transfer_status = "Enter a listen address such as 0.0.0.0:45821.".into();
-                            } else if let Some(output) = rfd::FileDialog::new().set_file_name("received-backup.hny").save_file() {
-                                let bind = self.transfer_bind_address.clone();
-                                let (tx, rx) = mpsc::channel();
-                                self.transfer_rx = Some(rx);
-                                self.transfer_status = format!("Listening on {}. Have the sending device connect now.", bind);
-                                std::thread::spawn(move || {
-                                    let result = peer::receive_one(&bind, &output).map(|_| format!("Encrypted file received: {}", output.display())).unwrap_or_else(|e| format!("Receive failed: {e:#}"));
-                                    let _ = tx.send(result);
-                                });
-                            }
-                        }
                     });
-                    ui.horizontal(|ui| {
-                        if ui.button("Choose and send encrypted file…").clicked() {
-                            if self.peer_address.trim().is_empty() {
-                                self.transfer_status = "Enter the receiving device address in the Peer address field above.".into();
-                            } else if let Some(input) = rfd::FileDialog::new().add_filter("Honeycomb encrypted file", &["hny"]).pick_file() {
-                                match peer::send_encrypted_file(&input, &self.peer_address) {
-                                    Ok(()) => self.transfer_status = format!("Encrypted file sent to {}.", self.peer_address),
-                                    Err(e) => self.transfer_status = format!("Send failed: {e:#}"),
-                                }
-                            }
+                    ui.label("Default LAN listener: 0.0.0.0:45821. Allow Honeycomb on private networks only if Windows Firewall asks.");
+                    ui.label("This computer's device passphrase");
+                    ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
+                    if ui.button("Choose destination and wait for backup").clicked() {
+                        if self.transfer_rx.is_some() {
+                            self.transfer_status = "A peer transfer is already running.".into();
+                        } else if self.backup_passphrase.len() < 12 {
+                            self.transfer_status = "Enter the passphrase that unlocks this device identity.".into();
+                        } else if let Some(destination) = rfd::FileDialog::new().pick_folder() {
+                            let bind = if self.transfer_bind_address.trim().is_empty() {
+                                "0.0.0.0:45821".to_owned()
+                            } else {
+                                self.transfer_bind_address.trim().to_owned()
+                            };
+                            let mut passphrase = std::mem::take(&mut self.backup_passphrase);
+                            let (tx, rx) = mpsc::channel();
+                            self.transfer_rx = Some(rx);
+                            self.transfer_status = format!("Waiting for a trusted device on {bind}… Keep Honeycomb open.");
+                            std::thread::spawn(move || {
+                                let result = peer::receive_backup_repository(&bind, &destination, &passphrase)
+                                    .map(|path| format!("Encrypted replica received and verified: {}", path.display()))
+                                    .unwrap_or_else(|e| format!("Receiving backup failed: {e:#}"));
+                                passphrase.zeroize();
+                                let _ = tx.send(result);
+                            });
                         }
-                    });
+                    }
                     if !self.transfer_status.is_empty() { ui.label(&self.transfer_status); }
-                    ui.weak("Experimental: this transfer sends only encrypted containers and does not yet manage storage quotas, manifests, retries, version sync, or verified replica counts.");
+                    ui.weak("Preview limits: one transfer at a time, 20 GiB per repository. Both devices must already trust each other. This does not yet schedule recurring peer replication or maintain three copies automatically. Keep separate backups; this prototype has not had an independent security audit.");
+
                 }
                 "Media" => {
                     ui.heading("Media");
