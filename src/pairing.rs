@@ -22,6 +22,8 @@ pub struct PeerInfo {
     pub public_key: String,
     pub address: String,
     pub paired_unix: u64,
+    #[serde(default)]
+    pub nickname: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -164,6 +166,30 @@ pub fn list_peers() -> Result<Vec<PeerInfo>> {
     Ok(serde_json::from_slice(&fs::read(path)?)?)
 }
 
+/// Saves a local display name for a paired device. The name is private to this device.
+pub fn set_peer_nickname(device_id: &str, nickname: &str) -> Result<()> {
+    let nickname = nickname.trim();
+    if nickname.len() > 48 {
+        bail!("Keep a device name to 48 characters or fewer.");
+    }
+    let path = peers_path()?;
+    let mut peers = if path.exists() {
+        serde_json::from_slice::<Vec<PeerInfo>>(&fs::read(&path)?)
+            .context("Paired-device list is damaged")?
+    } else {
+        Vec::new()
+    };
+    let peer = peers.iter_mut().find(|peer| peer.device_id == device_id)
+        .context("Trusted device was not found")?;
+    peer.nickname = nickname.to_owned();
+    let temp = path.with_extension("tmp");
+    fs::write(&temp, serde_json::to_vec_pretty(&peers)?)?;
+    let file = fs::OpenOptions::new().read(true).write(true).open(&temp)?;
+    file.sync_all()?;
+    fs::rename(temp, path)?;
+    Ok(())
+}
+
 pub fn pair_with_peer(address: &str, passphrase: &str, pairing_code: &str) -> Result<PeerInfo> {
     if pairing_code.trim().len() < 8 { bail!("Pairing code must be at least 8 characters."); }
     let identity = crate::identity::unlock(passphrase)?;
@@ -206,6 +232,7 @@ pub fn pair_with_peer(address: &str, passphrase: &str, pairing_code: &str) -> Re
         public_key: peer.public_key,
         address: address.trim().to_owned(),
         paired_unix,
+        nickname: String::new(),
     };
     save_peer(peer.clone())?;
     Ok(peer)
@@ -258,6 +285,7 @@ pub fn accept_pairing(bind_address: &str, passphrase: &str, pairing_code: &str) 
         public_key: peer.public_key,
         address: remote_address.to_string(),
         paired_unix,
+        nickname: String::new(),
     };
     save_peer(peer.clone())?;
     Ok(peer)
