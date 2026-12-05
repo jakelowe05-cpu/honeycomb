@@ -247,6 +247,14 @@ pub fn restore_snapshot(repo: &Path, destination: &Path, passphrase: &str, snaps
         if let Some(parent) = target.parent() { fs::create_dir_all(parent)?; }
         let encrypted = snapshots_path(repo_canonical.as_path()).join(snapshot_id).join(encrypted_relative);
         crate::vault::decrypt_file(&encrypted, &target, passphrase)?;
+        let restored_hash = match file_hash(&target) {
+            Ok(hash) => hash,
+            Err(error) => { let _ = fs::remove_file(&target); return Err(error); }
+        };
+        if restored_hash != file.sha256 {
+            let _ = fs::remove_file(&target);
+            bail!("Restored file failed its SHA-256 integrity check: {}", file.relative_path);
+        }
         restored += 1;
     }
     Ok(restored)
