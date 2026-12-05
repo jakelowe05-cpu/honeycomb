@@ -282,47 +282,48 @@ impl eframe::App for HoneycombApp {
                         }
                     }
                     ui.separator();
-                    ui.heading("1. Invite a friend — this computer");
-                    ui.label("Use this section on the computer that will WAIT for the connection.");
-                    ui.label("STEP A — Create a one-time invitation code");
+                    ui.heading("INVITE A FRIEND");
+                    ui.label("Do these steps on the computer that will receive the connection.");
+                    ui.label("1. Invitation code — generate this and send it privately to your friend.");
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut self.pairing_code)
-                            .desired_width(250.0)
-                            .hint_text("Your invitation code appears here"));
+                            .desired_width(260.0)
+                            .hint_text("Click Generate invitation code"));
                         if ui.button("Generate invitation code").clicked() {
                             self.pairing_code = pairing::generate_pairing_code();
-                            self.pairing_status = "Invitation created. Copy it and share it privately with your friend.".into();
+                            self.pairing_status = "Code created. Copy it and send it privately to your friend.".into();
                         }
-                        if !self.pairing_code.is_empty() && ui.button("Copy invitation code").clicked() {
+                        if !self.pairing_code.is_empty() && ui.button("Copy code").clicked() {
                             ui.output_mut(|output| output.copied_text = self.pairing_code.clone());
-                            self.pairing_status = "Invitation code copied. Send it privately to your friend.".into();
+                            self.pairing_status = "Code copied. Send it privately to your friend.".into();
                         }
                     });
-                    ui.label("STEP B — Start waiting for your friend");
-                    ui.label("Local listening port (leave unchanged):");
+                    ui.label("2. Local listening address — leave this technical setting unchanged:");
                     ui.add(egui::TextEdit::singleline(&mut self.pair_bind_address)
                         .desired_width(220.0)
                         .hint_text("0.0.0.0:45820"));
-                    ui.label("This is a listening setting, NOT the address you give your friend.");
-                    if ui.button(if self.pairing_running { "Waiting for connection…" } else { "Start waiting for friend" }).clicked() {
+                    ui.label("3. Click below and keep Honeycomb open while your friend connects.");
+                    if ui.button(if self.pairing_running { "Waiting for your friend…" } else { "Start waiting for friend" }).clicked() {
                         self.start_pairing(true);
                     }
 
                     ui.separator();
-                    ui.heading("2. Join a friend — this computer");
-                    ui.label("Use this section on the computer that will START the connection.");
-                    ui.label("STEP A — Enter the invitation code your friend sent you");
+                    ui.heading("JOIN A FRIEND");
+                    ui.label("Do these steps on the computer that starts the connection.");
+                    ui.label("1. Friend's invitation code — paste the code they sent you:");
                     ui.add(egui::TextEdit::singleline(&mut self.pairing_code)
                         .desired_width(320.0)
-                        .hint_text("Paste your friend's invitation code here"));
-                    ui.label("STEP B — Enter your friend's reachable internet address");
+                        .hint_text("Paste invitation code here"));
+                    ui.label("2. Friend's PUBLIC internet address — enter the address they give you, including :45820:");
                     ui.add(egui::TextEdit::singleline(&mut self.pair_peer_address)
                         .desired_width(320.0)
-                        .hint_text("Example: 203.0.113.25:45820"));
-                    ui.label("This is NOT the invitation code. Your friend must provide a reachable public address and configure their router/firewall. Private addresses like 192.168.x.x only work on the same local network.");
+                        .hint_text("Public IP or hostname:45820"));
+                    ui.label("Do not enter the invitation code in the address field. An address beginning 192.168., 10., or 172.16–31. is usually private and will not work across locations.");
+                    ui.label("3. Click Connect. Your friend must already be waiting, and their router must forward TCP port 45820 to their computer.");
                     if ui.button(if self.pairing_running { "Connecting…" } else { "Connect to friend's Honeycomb" }).clicked() {
                         self.start_pairing(false);
                     }
+                    ui.weak("Remote-connection limitation: this preview uses direct TCP. It does not yet include automatic NAT traversal or a relay. If the host is behind carrier-grade NAT, or cannot configure port forwarding, a direct connection may be impossible. Both devices need TCP ports 45820 (pairing) and 45821 (backup transfer) reachable for the respective receiving steps.");
                     if !self.pairing_status.is_empty() { ui.label(&self.pairing_status); }
 
                     ui.separator();
