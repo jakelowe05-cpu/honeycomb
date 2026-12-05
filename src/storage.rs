@@ -119,7 +119,7 @@ pub fn configure(root: &Path, peer_id: &str, reserved_bytes: u64) -> Result<Stor
 }
 
 /// Checks the cumulative per-friend quota and actual free disk space before accepting bytes.
-/// Repeated transfers cannot silently exceed the friend's configured allocation.
+/// Repeated transfers cannot silently exceed the friend's configured allocation.\n/// Existing replicas are measured from disk, so stale quota metadata cannot grant extra space.
 pub fn check_incoming(root: &Path, peer_id: &str, incoming_bytes: u64) -> Result<StorageReservation> {
     validate_peer_id(peer_id)?;
     let root = fs::canonicalize(root).context("The reserved storage folder is unavailable")?;
