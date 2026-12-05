@@ -329,7 +329,7 @@ impl eframe::App for HoneycombApp {
                         .show_ui(ui, |ui| {
                             for peer in &self.paired_peers {
                                 let label = if peer.nickname.trim().is_empty() { format!("Device {}", &peer.device_id[..8.min(peer.device_id.len())]) } else { peer.nickname.clone() };
-                                if ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), label) { peer_selection_changed = true; }
+                                if ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), label).clicked() { peer_selection_changed = true; }
                             }
                         });
                     if peer_selection_changed {
