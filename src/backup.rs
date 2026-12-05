@@ -40,6 +40,30 @@ pub struct BackupSummary {
     pub errors: usize,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct FolderStats {
+    pub files: usize,
+    pub bytes: u64,
+}
+
+/// Summarizes ordinary files in a folder without following symbolic links.
+pub fn folder_stats(root: &Path) -> Result<FolderStats> {
+    if !root.is_dir() {
+        bail!("Choose an existing folder first.");
+    }
+    let mut stats = FolderStats::default();
+    for entry in WalkDir::new(root).follow_links(false) {
+        let entry = entry.with_context(|| format!("Could not scan {}", root.display()))?;
+        if entry.file_type().is_file() {
+            let metadata = fs::metadata(entry.path())?;
+            stats.files += 1;
+            stats.bytes = stats.bytes.checked_add(metadata.len())
+                .context("Folder size is too large to summarize")?;
+        }
+    }
+    Ok(stats)
+}
+
 fn unix_seconds(metadata: &fs::Metadata) -> u64 {
     metadata.modified().ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
