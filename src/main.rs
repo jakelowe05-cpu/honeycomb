@@ -338,7 +338,7 @@ impl eframe::App for HoneycombApp {
                                     ui.label(egui::RichText::new(format!("Complete first copy: {} files · {}", stats.files, format_bytes(stats.bytes))).strong());
                                     ui.weak("Allow a little extra room for encryption metadata and future changes. This size is measured from your selected source folder.");
                                 }
-                                Err(_) => ui.label("Choose a folder on the Backup page to calculate the complete copy size."),
+                                Err(_) => { ui.label("Choose a folder on the Backup page to calculate the complete copy size."); }
                             }
                             if ui.button("Open backup setup").clicked() { self.current_page = "Backup".into(); }
                         });
