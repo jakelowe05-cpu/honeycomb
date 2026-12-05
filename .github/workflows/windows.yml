@@ -19,7 +19,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -67,7 +67,7 @@ jobs:
             --notes "Freeware Windows preview build of Honeycomb. See the repository README for project status and limitations. This prototype has not been security audited. Keep separate backups of important data."
 
       - name: Upload downloadable build and checksum
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Honeycomb-Windows-x64
           path: |
