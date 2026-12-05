@@ -32,6 +32,10 @@ struct HoneycombApp {
     pairing_status: String,
     paired_peers: Vec<pairing::PeerInfo>,
     selected_peer_id: String,
+    peer_nickname: String,
+    pairing_rx: Option<mpsc::Receiver<Result<pairing::PeerInfo, String>>>,
+    pairing_running: bool,
+    backup_folder_summary: String,
     transfer_bind_address: String,
     transfer_status: String,
     transfer_rx: Option<mpsc::Receiver<String>>,
@@ -40,6 +44,20 @@ struct HoneycombApp {
 
 impl eframe::App for HoneycombApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let pairing_finished = self.pairing_rx.as_ref().and_then(|rx| rx.try_recv().ok());
+        if let Some(result) = pairing_finished {
+            self.pairing_rx = None;
+            self.pairing_running = false;
+            match result {
+                Ok(peer) => {
+                    self.selected_peer_id = peer.device_id.clone();
+                    self.peer_nickname = peer.nickname.clone();
+                    self.pairing_status = "Connected securely. Give this device a friendly name below.".into();
+                    self.refresh_peers();
+                }
+                Err(message) => self.pairing_status = format!("Pairing failed: {message}"),
+            }
+        }
         if let Some(rx) = &self.auto_rx {
             while let Ok(message) = rx.try_recv() { self.auto_status = message; }
         }
@@ -180,6 +198,21 @@ impl eframe::App for HoneycombApp {
                                 if let Some(path) = rfd::FileDialog::new().pick_folder() { self.backup_repo = path.to_string_lossy().to_string(); }
                             }
                         });
+                        if ui.button("Show folder sizes").clicked() {
+                            let source = PathBuf::from(self.backup_source.trim());
+                            let repo = PathBuf::from(self.backup_repo.trim());
+                            let source_stats = backup::folder_stats(&source);
+                            let repo_stats = if repo.is_dir() { backup::folder_stats(&repo) } else { Ok(backup::FolderStats::default()) };
+                            self.backup_folder_summary = match (source_stats, repo_stats) {
+                                (Ok(source_stats), Ok(repo_stats)) => format!(
+                                    "Selected folder: {} files · {}    |    Backup repository: {} files · {}",
+                                    source_stats.files, format_bytes(source_stats.bytes), repo_stats.files, format_bytes(repo_stats.bytes)
+                                ),
+                                (Err(error), _) => format!("Could not measure selected folder: {error:#}"),
+                                (_, Err(error)) => format!("Could not measure backup repository: {error:#}"),
+                            };
+                        }
+                        if !self.backup_folder_summary.is_empty() { ui.label(&self.backup_folder_summary); }
                         ui.label("Backup passphrase (minimum 12 characters)");
                         ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
                         ui.label("Confirm passphrase");
@@ -195,7 +228,7 @@ impl eframe::App for HoneycombApp {
                         ui.heading("Snapshot history");
                         ui.label(format!("{} snapshot(s) loaded", self.snapshots.len()));
                         if !self.snapshots.is_empty() {
-                            let labels: Vec<String> = self.snapshots.iter().map(|s| format!("{} — {} file(s)", s.id, s.files.len())).collect();
+                            let labels: Vec<String> = self.snapshots.iter().map(|s| { let bytes: u64 = s.files.iter().map(|f| f.size).sum(); format!("{} — {} files · {}", s.id, s.files.len(), format_bytes(bytes)) }).collect();
                             self.selected_snapshot = self.selected_snapshot.min(labels.len()-1);
                             egui::ComboBox::from_label("Choose snapshot").selected_text(&labels[self.selected_snapshot]).show_ui(ui, |ui| {
                                 for (i,label) in labels.iter().enumerate() { ui.selectable_value(&mut self.selected_snapshot,i,label); }
@@ -245,43 +278,41 @@ impl eframe::App for HoneycombApp {
                         }
                     }
                     ui.separator();
-                    ui.heading("Trusted device pairing");
-                    ui.label("Both devices must be running Honeycomb and reachable over the network.");
+                    ui.heading("Invite someone you trust");
+                    ui.label("One computer creates a one-time invitation code. Share it privately. Each person keeps their own device passphrase; it is never sent.");
                     ui.horizontal(|ui| {
-                        ui.label("One-time pairing code");
+                        ui.label("Invitation code");
                         ui.text_edit_singleline(&mut self.pairing_code);
-                        if ui.button("Generate").clicked() { self.pairing_code = pairing::generate_pairing_code(); self.pairing_status = "Share this code with the other device.".into(); }
+                        if ui.button("Generate code").clicked() {
+                            self.pairing_code = pairing::generate_pairing_code();
+                            self.pairing_status = "Share this code with the other person using a private message or call.".into();
+                        }
+                        if !self.pairing_code.is_empty() && ui.button("Copy code").clicked() {
+                            ui.output_mut(|output| output.copied_text = self.pairing_code.clone());
+                            self.pairing_status = "Invitation code copied.".into();
+                        }
                     });
-                    ui.horizontal(|ui| { ui.label("Peer address"); ui.text_edit_singleline(&mut self.peer_address); });
-                    ui.horizontal(|ui| { ui.label("Listen address"); ui.text_edit_singleline(&mut self.pair_bind_address); });
                     ui.horizontal(|ui| {
-                        if ui.button("Pair with peer").clicked() {
-                            if self.pairing_code.trim().len() < 8 { self.pairing_status = "Pairing code must be at least 8 characters.".into(); }
-                            else if self.peer_address.trim().is_empty() { self.pairing_status = "Enter peer address, e.g. 192.168.1.20:45820.".into(); }
-                            else if self.backup_passphrase.len() < 12 { self.pairing_status = "Enter the device passphrase first.".into(); }
-                            else {
-                                match pairing::pair_with_peer(&self.peer_address, &self.backup_passphrase, &self.pairing_code) {
-                                    Ok(peer) => self.pairing_status = format!("Paired with device {}.", peer.device_id),
-                                    Err(e) => self.pairing_status = format!("Pairing failed: {e:#}"),
-                                }
-                                self.backup_passphrase.zeroize(); self.refresh_peers();
-                            }
-                        }
-                        if ui.button("Accept pairing").clicked() {
-                            if self.pairing_code.trim().len() < 8 { self.pairing_status = "Enter the same pairing code.".into(); }
-                            else if self.backup_passphrase.len() < 12 { self.pairing_status = "Enter the device passphrase first.".into(); }
-                            else {
-                                match pairing::accept_pairing(&self.pair_bind_address, &self.backup_passphrase, &self.pairing_code) {
-                                    Ok(peer) => self.pairing_status = format!("Paired with device {}.", peer.device_id),
-                                    Err(e) => self.pairing_status = format!("Pairing failed: {e:#}"),
-                                }
-                                self.backup_passphrase.zeroize(); self.refresh_peers();
-                            }
-                        }
+                        ui.label("Wait for invitations on");
+                        ui.text_edit_singleline(&mut self.pair_bind_address);
                     });
+                    ui.label("On the receiving computer, leave this as 0.0.0.0:45820.");
+                    if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Accept invitation on this computer" }).clicked() {
+                        self.start_pairing(true);
+                    }
+
+                    ui.separator();
+                    ui.heading("Connect to the other computer");
+                    ui.horizontal(|ui| {
+                        ui.label("Other computer address");
+                        ui.text_edit_singleline(&mut self.peer_address);
+                    });
+                    ui.label("Example: 192.168.1.25:45820. Both computers should be on the same trusted private network for this preview.");
+                    if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Connect using invitation code" }).clicked() {
+                        self.start_pairing(false);
+                    }
                     if !self.pairing_status.is_empty() { ui.label(&self.pairing_status); }
-                    if self.paired_peers.is_empty() { ui.weak("No trusted devices paired yet."); }
-                    for peer in &self.paired_peers { ui.label(format!("{} • {}", peer.device_id, peer.address)); }
+
                     ui.separator();
                     ui.heading("Trusted devices");
                     ui.label("Pairing is required on both computers before either can send a backup.");
@@ -289,13 +320,24 @@ impl eframe::App for HoneycombApp {
                         if ui.button("Refresh trusted devices").clicked() { self.refresh_peers(); }
                         ui.label(format!("{} trusted device(s)", self.paired_peers.len()));
                     });
-                    egui::ComboBox::from_label("Choose trusted device")
-                        .selected_text(if self.selected_peer_id.is_empty() { "Select a paired device".to_owned() } else { self.selected_peer_id.clone() })
+                    egui::ComboBox::from_label("Choose trusted person / device")
+                        .selected_text(self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id)
+                            .map(|p| if p.nickname.trim().is_empty() { format!("Device {}", &p.device_id[..8.min(p.device_id.len())]) } else { p.nickname.clone() })
+                            .unwrap_or_else(|| "Select a paired device".to_owned()))
                         .show_ui(ui, |ui| {
                             for peer in &self.paired_peers {
-                                ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), peer.device_id.clone());
+                                let label = if peer.nickname.trim().is_empty() { format!("Device {}", &peer.device_id[..8.min(peer.device_id.len())]) } else { peer.nickname.clone() };
+                                ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), label);
                             }
                         });
+                    if let Some(peer) = self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id) {
+                        self.peer_nickname = peer.nickname.clone();
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label("Friendly name");
+                        ui.text_edit_singleline(&mut self.peer_nickname);
+                        if ui.button("Save name").clicked() { self.save_selected_peer_name(); }
+                    });
                     ui.horizontal(|ui| {
                         ui.label("Peer address");
                         ui.text_edit_singleline(&mut self.peer_address);
@@ -422,7 +464,63 @@ impl eframe::App for HoneycombApp {
     }
 }
 
+fn format_bytes(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let value = bytes as f64;
+    if bytes < 1024 { format!("{bytes} B") }
+    else if value < KB * KB { format!("{:.1} KB", value / KB) }
+    else if value < KB * KB * KB { format!("{:.2} MB", value / (KB * KB)) }
+    else { format!("{:.2} GB", value / (KB * KB * KB)) }
+}
+
 impl HoneycombApp {
+    fn start_pairing(&mut self, accept: bool) {
+        if self.pairing_running {
+            self.pairing_status = "A pairing attempt is already running.".into();
+            return;
+        }
+        if self.pairing_code.trim().len() < 8 {
+            self.pairing_status = "Generate or enter the same invitation code on both computers.".into();
+            return;
+        }
+        if self.backup_passphrase.len() < 12 {
+            self.pairing_status = "Enter this computer's device passphrase.".into();
+            return;
+        }
+        if !accept && self.peer_address.trim().is_empty() {
+            self.pairing_status = "Enter the other computer's address and invitation port.".into();
+            return;
+        }
+        let bind = if self.pair_bind_address.trim().is_empty() { "0.0.0.0:45820".to_owned() } else { self.pair_bind_address.trim().to_owned() };
+        let address = self.peer_address.trim().to_owned();
+        let code = self.pairing_code.trim().to_owned();
+        let mut passphrase = std::mem::take(&mut self.backup_passphrase);
+        let (tx, rx) = mpsc::channel();
+        self.pairing_rx = Some(rx);
+        self.pairing_running = true;
+        self.pairing_status = if accept { format!("Waiting for the other computer on {bind}… Keep Honeycomb open.") } else { "Connecting and checking the other computer's identity…".into() };
+        std::thread::spawn(move || {
+            let result = if accept { pairing::accept_pairing(&bind, &passphrase, &code) } else { pairing::pair_with_peer(&address, &passphrase, &code) }
+                .map_err(|error| format!("{error:#}"));
+            passphrase.zeroize();
+            let _ = tx.send(result);
+        });
+    }
+
+    fn save_selected_peer_name(&mut self) {
+        if self.selected_peer_id.is_empty() {
+            self.pairing_status = "Choose a trusted device first.".into();
+            return;
+        }
+        match pairing::set_peer_nickname(&self.selected_peer_id, &self.peer_nickname) {
+            Ok(()) => {
+                self.pairing_status = if self.peer_nickname.trim().is_empty() { "Friendly name cleared.".into() } else { format!("Saved as {} on this computer.", self.peer_nickname.trim()) };
+                self.refresh_peers();
+            }
+            Err(error) => self.pairing_status = format!("Could not save device name: {error:#}"),
+        }
+    }
+
     fn refresh_peers(&mut self) {
         match pairing::list_peers() {
             Ok(peers) => self.paired_peers = peers,
