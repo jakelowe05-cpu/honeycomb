@@ -27,6 +27,7 @@ struct HoneycombApp {
     device_status: String,
     device_id: String,
     peer_address: String,
+    pair_peer_address: String,
     pair_bind_address: String,
     pairing_code: String,
     pairing_status: String,
@@ -305,9 +306,9 @@ impl eframe::App for HoneycombApp {
                     ui.heading("Connect to the other computer");
                     ui.horizontal(|ui| {
                         ui.label("Other computer address");
-                        ui.text_edit_singleline(&mut self.peer_address);
+                        ui.text_edit_singleline(&mut self.pair_peer_address);
                     });
-                    ui.label("Example: 192.168.1.25:45820. Both computers should be on the same trusted private network for this preview.");
+                    ui.label("Add :45820 to the other computer’s local address. Find it in Windows Settings → Network & Internet → Wi-Fi or Ethernet → Properties.");
                     if ui.button(if self.pairing_running { "Pairing in progress…" } else { "Connect using invitation code" }).clicked() {
                         self.start_pairing(false);
                     }
@@ -320,6 +321,7 @@ impl eframe::App for HoneycombApp {
                         if ui.button("Refresh trusted devices").clicked() { self.refresh_peers(); }
                         ui.label(format!("{} trusted device(s)", self.paired_peers.len()));
                     });
+                    let mut peer_selection_changed = false;
                     egui::ComboBox::from_label("Choose trusted person / device")
                         .selected_text(self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id)
                             .map(|p| if p.nickname.trim().is_empty() { format!("Device {}", &p.device_id[..8.min(p.device_id.len())]) } else { p.nickname.clone() })
@@ -327,11 +329,12 @@ impl eframe::App for HoneycombApp {
                         .show_ui(ui, |ui| {
                             for peer in &self.paired_peers {
                                 let label = if peer.nickname.trim().is_empty() { format!("Device {}", &peer.device_id[..8.min(peer.device_id.len())]) } else { peer.nickname.clone() };
-                                ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), label);
+                                if ui.selectable_value(&mut self.selected_peer_id, peer.device_id.clone(), label) { peer_selection_changed = true; }
                             }
                         });
-                    if let Some(peer) = self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id) {
-                        self.peer_nickname = peer.nickname.clone();
+                    if peer_selection_changed {
+                        self.peer_nickname = self.paired_peers.iter().find(|p| p.device_id == self.selected_peer_id)
+                            .map(|p| p.nickname.clone()).unwrap_or_default();
                     }
                     ui.horizontal(|ui| {
                         ui.label("Friendly name");
@@ -487,12 +490,12 @@ impl HoneycombApp {
             self.pairing_status = "Enter this computer's device passphrase.".into();
             return;
         }
-        if !accept && self.peer_address.trim().is_empty() {
+        if !accept && self.pair_peer_address.trim().is_empty() {
             self.pairing_status = "Enter the other computer's address and invitation port.".into();
             return;
         }
         let bind = if self.pair_bind_address.trim().is_empty() { "0.0.0.0:45820".to_owned() } else { self.pair_bind_address.trim().to_owned() };
-        let address = self.peer_address.trim().to_owned();
+        let address = self.pair_peer_address.trim().to_owned();
         let code = self.pairing_code.trim().to_owned();
         let mut passphrase = std::mem::take(&mut self.backup_passphrase);
         let (tx, rx) = mpsc::channel();
