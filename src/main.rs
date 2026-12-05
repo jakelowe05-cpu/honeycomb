@@ -21,6 +21,9 @@ struct HoneycombApp {
     auto_stop: Option<Arc<AtomicBool>>,
     auto_rx: Option<mpsc::Receiver<String>>,
     auto_status: String,
+    schedule_weekday: u32,
+    schedule_hour: u32,
+    schedule_minute: u32,
     device_status: String,
     device_id: String,
     peer_address: String,
@@ -158,7 +161,27 @@ impl eframe::App for HoneycombApp {
                         }
                     });
                     ui.add_space(8.0);
-                    ui.weak("Weekly scheduling, automatic missed-run retry, folder collections, and peer replication are planned, not yet available in this build.");
+                    ui.group(|ui| {
+                        ui.heading("Weekly automatic backup");
+                        ui.label("Runs using this computer's local time. Keep Honeycomb open for the scheduled run.");
+                        egui::ComboBox::from_label("Day")
+                            .selected_text(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][self.schedule_weekday.min(6) as usize])
+                            .show_ui(ui, |ui| {
+                                for (day, name) in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].iter().enumerate() {
+                                    ui.selectable_value(&mut self.schedule_weekday, day as u32, *name);
+                                }
+                            });
+                        ui.horizontal(|ui| {
+                            ui.label("Time");
+                            ui.add(egui::DragValue::new(&mut self.schedule_hour).range(0..=23).suffix(" h"));
+                            ui.add(egui::DragValue::new(&mut self.schedule_minute).range(0..=59).suffix(" min"));
+                        });
+                        if ui.button(if self.auto_running { "Stop weekly backup" } else { "Start weekly backup" }).clicked() {
+                            if self.auto_running { self.stop_automatic_backup(); } else { self.start_automatic_backup(); }
+                        }
+                        if !self.auto_status.is_empty() { ui.label(&self.auto_status); }
+                    });
+                    ui.weak("This scheduler retries temporary failures while Honeycomb remains open. It does not yet replicate snapshots to trusted peers.");
                 }
                 "My Network" => {
                     ui.heading("My Network");
@@ -383,7 +406,7 @@ impl HoneycombApp {
         let passphrase = self.backup_passphrase.clone();
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
-        backup::start_auto_backup(source, repo, passphrase, stop.clone(), tx);
+        backup::start_weekly_backup(source, repo, passphrase, self.schedule_weekday, self.schedule_hour, self.schedule_minute, stop.clone(), tx);
         self.auto_stop = Some(stop);
         self.auto_rx = Some(rx);
         self.auto_running = true;
