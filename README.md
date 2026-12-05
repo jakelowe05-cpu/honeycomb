@@ -32,17 +32,17 @@ Use two Windows computers on the same trusted private LAN. Do not expose the pai
 ### 2. Pair the computers
 
 1. On the sender, open **My Network** and choose **Generate** beside the one-time pairing code. Share that code with the receiver using a separate trusted channel.
-2. On the receiver, enter the same code and set the listen address to `0.0.0.0:45820`. Enter the receiver's own device passphrase and choose **Accept pairing**. This starts the listener.
-3. On the sender, enter the receiver's LAN address followed by `:45820` (for example, `192.168.1.25:45820`). Enter the sender's own device passphrase and choose **Pair with peer**.
-4. Refresh the trusted-device list on both computers and confirm that each lists the other device.
+2. On the receiving computer, enter the same code, leave **Wait for invitations on** at `0.0.0.0:45820`, enter that computer's own device passphrase, and choose **Accept invitation on this computer**. It will wait for the sender.
+3. On the sending computer, enter the receiver's LAN address followed by `:45820` (for example, `192.168.1.25:45820`), enter the sender's own device passphrase, and choose **Connect using invitation code**.
+4. Refresh the trusted-device list on both computers. Give the other computer a friendly name so it is easy to recognize later. The pairing and backup-transfer addresses have separate fields and ports.
 
 Allow Honeycomb through Windows Firewall on **Private networks only** if Windows asks. Do not create a public internet port-forward.
 
 ### 3. Send the encrypted backup
 
-1. On the receiving computer, open **My Network**, choose a folder where the replica should be stored, set **Listen on** to `0.0.0.0:45821`, enter that computer's device passphrase, and choose **Choose destination and wait for backup**.
-2. On the sender, select the receiver's trusted device ID. Enter its LAN address followed by `:45821`. Confirm the backup repository points to the folder created in step 1, enter the sender's device passphrase, and choose **Send backup copy to selected device**.
-3. Wait for the sender's success acknowledgement and the receiver's message that the replica was received and verified. The receiver creates a new `Honeycomb-replica-...` folder inside the destination folder.
+1. On the receiving computer, open **My Network**, choose a folder where the replica should be stored, leave **Listen on** at `0.0.0.0:45821`, enter that computer's device passphrase, and choose **Choose destination and wait for backup**.
+2. On the sender, choose the trusted person/device by its friendly name. Enter the receiver's LAN address followed by `:45821`. Browse to the backup repository, choose **Estimate backup transfer size** to see file count and total size, enter the sender's device passphrase, and choose **Send backup copy to selected device**.
+3. Wait for the sender's success acknowledgement and the receiver's message showing the verified file count and stored size. The receiver creates a new `Honeycomb-replica-...` folder inside the destination folder.
 
 ### 4. Verify restore
 
