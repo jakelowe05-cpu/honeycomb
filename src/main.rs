@@ -73,7 +73,7 @@ impl eframe::App for HoneycombApp {
             ui.add_space(8.0);
             ui.heading("Your ecosphere");
             ui.add_space(10.0);
-            for page in ["Home", "Backup", "Media", "Connections", "My Network", "Files", "Applications", "Settings"] {
+            for page in ["Home", "My Space", "People", "Files", "Settings"] {
                 let selected = self.current_page == page;
                 if ui.selectable_label(selected, page).clicked() { self.current_page = page.into(); }
             }
@@ -159,6 +159,37 @@ impl eframe::App for HoneycombApp {
                     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                         ui.weak("Make yourself at home. You can find the detailed controls in each section.");
                     });
+                }
+                "My Space" => {
+                    ui.add_space(12.0);
+                    ui.heading(egui::RichText::new("My Space").size(29.0));
+                    ui.label("The things that make your Honeycomb yours.");
+                    ui.add_space(18.0);
+                    egui::Grid::new("my_space_sections").num_columns(2).spacing([14.0, 14.0]).show(ui, |ui| {
+                        for (name, description, destination) in [
+                            ("Backups", "Protect folders and restore earlier snapshots.", "Backup"),
+                            ("My devices", "Manage this device and trusted devices.", "My Network"),
+                            ("Media", "Your personal music, photos, and video library.", "Media"),
+                            ("Applications", "Optional tools and integrations.", "Applications"),
+                        ] {
+                            egui::Frame::group(ui.style())
+                                .rounding(egui::Rounding::same(10.0))
+                                .inner_margin(egui::Margin::same(16.0))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(245.0);
+                                    ui.heading(name);
+                                    ui.label(description);
+                                    ui.add_space(8.0);
+                                    if ui.button(format!("Open {name}  →")).clicked() {
+                                        self.current_page = destination.into();
+                                    }
+                                    if destination == "Media" || destination == "My Network" { ui.add_space(2.0); }
+                                });
+                            if name == "My devices" { ui.end_row(); }
+                        }
+                    });
+                    ui.add_space(12.0);
+                    ui.weak("Some areas are still being built. Honeycomb will clearly identify what is available in each preview.");
                 }
                 "Backup" => {
                     ui.heading("Backup");
@@ -326,8 +357,8 @@ impl eframe::App for HoneycombApp {
                     ui.label("Jellyfin is being considered as an optional open-source media-server integration.");
                     ui.weak("No streaming-service integration or media player is included in this preview.");
                 }
-                "Connections" => {
-                    ui.heading("Your community space");
+                "People" | "Connections" => {
+                    ui.heading("People");
                     ui.label("Every Honeycomb installation is intended to have its own personal community space.");
                     ui.weak("Profiles, posts, comments, groups, discovery, and messaging are planned and are not functional in this preview.");
                 }
@@ -343,9 +374,14 @@ impl eframe::App for HoneycombApp {
                 }
                 "Settings" => {
                     ui.heading("Settings");
-                    ui.label("Device identity and pairing are currently managed under My Network.");
-                    ui.label("Weekly schedule, folder preferences, storage quotas, and privacy controls are planned.");
-                    ui.label("Security note: this preview has not undergone an independent security audit.");
+                    ui.label("Keep the everyday experience simple. Detailed controls live here when you need them.");
+                    ui.add_space(10.0);
+                    if ui.button("Backup and schedule settings  →").clicked() { self.current_page = "Backup".into(); }
+                    if ui.button("Devices and trusted connections  →").clicked() { self.current_page = "My Network".into(); }
+                    ui.separator();
+                    ui.label("Device identity and pairing are currently managed in My Space → My devices.");
+                    ui.label("More preferences, storage controls, and privacy options will be added here as they become functional.");
+                    ui.weak("Security note: this preview has not undergone an independent security audit.");
                 }
                 _ => { self.current_page = "Home".into(); }
             }
