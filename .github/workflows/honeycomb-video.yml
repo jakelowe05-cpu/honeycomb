@@ -40,7 +40,7 @@ jobs:
           regular=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",29)
           small=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",21)
           scenes=[
-            (0,7,"YOUR DIGITAL LIFE.","SHOULD BELONG TO YOU.",(16,29,26)),
+            (0,7,"YOUR DIGITAL WORLD.","SHOULD BELONG TO YOU.",(16,29,26)),
             (7,14,"WHAT IF WE BUILT","OUR OWN CLOUD?",(20,39,30)),
             (14,22,"INTRODUCING","HONEYCOMB",(243,236,220)),
             (22,30,"YOUR DEVICES.","YOUR PEOPLE.",(17,39,29)),
@@ -82,7 +82,7 @@ jobs:
           for i in range(DURATION*FPS):
             frame(i/FPS).save(f"frames/frame_{i:04d}.jpg",quality=86)
 
-          narration=("Think about how much of your life lives online. Your photos, your memories, your work. "
+          narration=("Think about how much of your world is online. Your photos, your memories, your work. "
             "What if you didn't have to depend on someone else's cloud? Introducing Honeycomb. "
             "A free, open source project built around a simple idea: your devices, your people, your own digital world. "
             "Connect with people you trust. Imagine encrypted backups shared across trusted devices, "
