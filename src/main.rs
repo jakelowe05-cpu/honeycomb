@@ -28,6 +28,9 @@ struct HoneycombApp {
     pairing_code: String,
     pairing_status: String,
     paired_peers: Vec<pairing::PeerInfo>,
+    transfer_bind_address: String,
+    transfer_status: String,
+    transfer_rx: Option<mpsc::Receiver<String>>,
     current_page: String,
 }
 
@@ -35,6 +38,9 @@ impl eframe::App for HoneycombApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if let Some(rx) = &self.auto_rx {
             while let Ok(message) = rx.try_recv() { self.auto_status = message; }
+        }
+        if let Some(rx) = &self.transfer_rx {
+            while let Ok(message) = rx.try_recv() { self.transfer_status = message; self.transfer_rx = None; }
         }
         if self.device_status.is_empty() {
             match identity::identity_status() {
@@ -205,7 +211,43 @@ impl eframe::App for HoneycombApp {
                     if !self.pairing_status.is_empty() { ui.label(&self.pairing_status); }
                     if self.paired_peers.is_empty() { ui.weak("No trusted devices paired yet."); }
                     for peer in &self.paired_peers { ui.label(format!("{} • {}", peer.device_id, peer.address)); }
-                    ui.weak("Pairing is implemented; transferring and replicating backup data to peers is not implemented yet.");
+                    ui.separator();
+                    ui.heading("Encrypted backup transfer (experimental)");
+                    ui.label("Send an existing .hny encrypted file to a trusted peer, or receive one. This is a one-time file transfer, not automatic backup replication.");
+                    ui.horizontal(|ui| {
+                        ui.label("Receive on");
+                        ui.text_edit_singleline(&mut self.transfer_bind_address);
+                        if ui.button("Start receiving").clicked() {
+                            if self.transfer_rx.is_some() {
+                                self.transfer_status = "A receive operation is already running.".into();
+                            } else if self.transfer_bind_address.trim().is_empty() {
+                                self.transfer_status = "Enter a listen address such as 0.0.0.0:45821.".into();
+                            } else if let Some(output) = rfd::FileDialog::new().set_file_name("received-backup.hny").save_file() {
+                                let bind = self.transfer_bind_address.clone();
+                                let (tx, rx) = mpsc::channel();
+                                self.transfer_rx = Some(rx);
+                                self.transfer_status = format!("Listening on {}. Have the sending device connect now.", bind);
+                                std::thread::spawn(move || {
+                                    let result = peer::receive_one(&bind, &output).map(|_| format!("Encrypted file received: {}", output.display())).unwrap_or_else(|e| format!("Receive failed: {e:#}"));
+                                    let _ = tx.send(result);
+                                });
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("Choose and send encrypted file…").clicked() {
+                            if self.peer_address.trim().is_empty() {
+                                self.transfer_status = "Enter the receiving device address in the Peer address field above.".into();
+                            } else if let Some(input) = rfd::FileDialog::new().add_filter("Honeycomb encrypted file", &["hny"]).pick_file() {
+                                match peer::send_encrypted_file(&input, &self.peer_address) {
+                                    Ok(()) => self.transfer_status = format!("Encrypted file sent to {}.", self.peer_address),
+                                    Err(e) => self.transfer_status = format!("Send failed: {e:#}"),
+                                }
+                            }
+                        }
+                    });
+                    if !self.transfer_status.is_empty() { ui.label(&self.transfer_status); }
+                    ui.weak("Experimental: this transfer sends only encrypted containers and does not yet manage storage quotas, manifests, retries, version sync, or verified replica counts.");
                 }
                 "Media" => {
                     ui.heading("Media");
