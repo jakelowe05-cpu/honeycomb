@@ -86,35 +86,78 @@ impl eframe::App for HoneycombApp {
             let current_page = self.current_page.clone();
             match current_page.as_str() {
                 "Home" => {
-                    ui.heading("Welcome to your Honeycomb");
-                    ui.label("Your personal digital ecosphere starts here.");
-                    ui.add_space(14.0);
-                    egui::Grid::new("home_tiles").num_columns(2).spacing([12.0, 12.0]).show(ui, |ui| {
-                        for (name, description) in [
-                            ("Backup", "Create encrypted local snapshots and restore files."),
-                            ("Media", "Personal media library and player — planned."),
-                            ("Connections", "Your personal community space — planned."),
-                            ("My Network", "Device identity and trusted-device pairing."),
-                            ("Files", "Browse and organize your Honeycomb files — planned."),
-                            ("Applications", "Optional integrations and add-ons — planned."),
-                            ("Settings", "Preferences and security controls — planned."),
-                        ] {
-                            ui.group(|ui| {
-                                ui.set_min_width(230.0);
-                                ui.set_min_height(88.0);
-                                ui.heading(name);
-                                ui.label(description);
-                                if ui.button(format!("Open {name}")).clicked() { self.current_page = name.into(); }
+                    ui.add_space(18.0);
+                    ui.label(egui::RichText::new("YOUR PERSONAL SPACE").small().strong().color(egui::Color32::from_rgb(91, 123, 98)));
+                    ui.add_space(6.0);
+                    ui.heading(egui::RichText::new("Welcome home.").size(32.0).color(egui::Color32::from_rgb(35, 48, 39)));
+                    ui.label(egui::RichText::new("A calmer place for your files, memories, and the people you trust.").size(16.0).color(egui::Color32::from_rgb(91, 101, 91)));
+                    ui.add_space(22.0);
+
+                    let backup_configured = !self.backup_source.trim().is_empty() && !self.backup_repo.trim().is_empty();
+                    egui::Frame::group(ui.style())
+                        .fill(egui::Color32::from_rgb(238, 244, 237))
+                        .rounding(egui::Rounding::same(12.0))
+                        .inner_margin(egui::Margin::same(18.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.label(egui::RichText::new("A little peace of mind").size(19.0).strong());
+                                    ui.add_space(4.0);
+                                    if backup_configured {
+                                        ui.label("Your backup folders are selected. Open Backup to create or restore a snapshot.");
+                                    } else {
+                                        ui.label("Start by choosing a folder you would like Honeycomb to protect.");
+                                    }
+                                    ui.add_space(10.0);
+                                    if ui.button(egui::RichText::new(if backup_configured { "Go to my backups" } else { "Set up my first backup  →" }).strong()).clicked() {
+                                        self.current_page = "Backup".into();
+                                    }
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    ui.label(egui::RichText::new("⌂").size(48.0).color(egui::Color32::from_rgb(91, 123, 98)));
+                                });
                             });
-                            if name == "Media" || name == "My Network" { ui.end_row(); }
-                        }
+                        });
+
+                    ui.add_space(18.0);
+                    ui.label(egui::RichText::new("YOUR HONEYCOMB").small().strong().color(egui::Color32::from_rgb(91, 123, 98)));
+                    ui.add_space(8.0);
+                    egui::Grid::new("home_overview").num_columns(2).spacing([12.0, 12.0]).show(ui, |ui| {
+                        egui::Frame::group(ui.style())
+                            .rounding(egui::Rounding::same(10.0))
+                            .inner_margin(egui::Margin::same(14.0))
+                            .show(ui, |ui| {
+                                ui.set_min_width(245.0);
+                                ui.heading("My backups");
+                                ui.label(if backup_configured { "Folders selected" } else { "Not set up yet" });
+                                ui.add_space(6.0);
+                                if ui.small_button("Manage backups  →").clicked() { self.current_page = "Backup".into(); }
+                            });
+                        egui::Frame::group(ui.style())
+                            .rounding(egui::Rounding::same(10.0))
+                            .inner_margin(egui::Margin::same(14.0))
+                            .show(ui, |ui| {
+                                ui.set_min_width(245.0);
+                                ui.heading("My devices");
+                                ui.label(if self.device_id.is_empty() { "This device is not registered yet" } else { "This device has a local identity" });
+                                ui.add_space(6.0);
+                                if ui.small_button("Manage devices  →").clicked() { self.current_page = "My Network".into(); }
+                            });
+                        ui.end_row();
                     });
-                    ui.add_space(16.0);
-                    ui.group(|ui| {
-                        ui.heading("Current protection status");
-                        ui.label("Local encrypted snapshots: available");
-                        ui.label("Trusted peer storage and three-copy replication: not implemented yet");
-                        ui.label("Weekly scheduled backups: not implemented yet");
+                    ui.add_space(18.0);
+                    egui::Frame::group(ui.style())
+                        .rounding(egui::Rounding::same(10.0))
+                        .inner_margin(egui::Margin::same(14.0))
+                        .show(ui, |ui| {
+                            ui.heading("Built around you");
+                            ui.label("Your files stay on your devices. Honeycomb is being built to let you create a trusted network with the people you choose.");
+                            ui.add_space(5.0);
+                            ui.weak("This is an early preview. Automatic peer replication and community features are not available yet.");
+                        });
+                    ui.add_space(10.0);
+                    ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                        ui.weak("Make yourself at home. You can find the detailed controls in each section.");
                     });
                 }
                 "Backup" => {
