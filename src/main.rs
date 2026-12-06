@@ -562,35 +562,40 @@ impl eframe::App for HoneycombApp {
                         query.is_empty() || format!("{name} {description} {category}").to_lowercase().contains(&query)
                     }).collect();
                     let gap = 10.0;
-                    let width = ui.available_width().max(220.0);
+                    let width = ui.available_width().max(1.0);
                     let columns = if width >= 980.0 { 3 } else if width >= 610.0 { 2 } else { 1 };
-                    let card_width = ((width - gap * (columns - 1) as f32) / columns as f32).max(180.0);
-                    egui::Grid::new("freeware_catalog").num_columns(columns).spacing([gap, gap]).show(ui, |ui| {
-                        for (index, (name, description, category, package_id, url)) in filtered.iter().enumerate() {
-                            egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
-                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
-                                .rounding(egui::Rounding::same(12.0))
-                                .inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
-                                    ui.set_width(card_width - 20.0);
-                                    ui.set_min_width(card_width - 20.0);
-                                    ui.label(egui::RichText::new("✦").size(18.0).color(egui::Color32::from_rgb(82, 133, 88)));
-                                    ui.heading(egui::RichText::new(*name).size(19.0));
-                                    ui.label(egui::RichText::new(*category).small().color(egui::Color32::from_rgb(105, 132, 105)));
-                                    ui.label(*description);
-                                    ui.add_space(4.0);
-                                    ui.vertical(|ui| {
-                                        if cfg!(target_os = "windows") && ui.add_sized([card_width - 24.0, 34.0], egui::Button::new("Install with winget")).clicked() {
-                                            self.workspace_status = match workspace::install_freeware_app(package_id) {
-                                                Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
-                                                Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
-                                            };
-                                        }
-                                        if ui.add_sized([card_width - 24.0, 34.0], egui::Button::new("Official website ↗")).clicked() {
-                                            if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
-                                        }
-                                    });
-                                });
-                            if (index + 1) % columns == 0 { ui.end_row(); }
+                    let card_width = ((width - gap * (columns - 1) as f32) / columns as f32).max(1.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+                        for (name, description, category, package_id, url) in filtered.iter() {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(card_width, 178.0),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |card_ui| {
+                                    egui::Frame::group(card_ui.style())
+                                        .fill(egui::Color32::from_rgb(255, 255, 251))
+                                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
+                                        .rounding(egui::Rounding::same(12.0))
+                                        .inner_margin(egui::Margin::same(10.0))
+                                        .show(card_ui, |ui| {
+                                            ui.set_width(card_width - 20.0);
+                                            ui.label(egui::RichText::new("✦").size(18.0).color(egui::Color32::from_rgb(82, 133, 88)));
+                                            ui.heading(egui::RichText::new(*name).size(19.0));
+                                            ui.label(egui::RichText::new(*category).small().color(egui::Color32::from_rgb(105, 132, 105)));
+                                            ui.label(*description);
+                                            ui.add_space(3.0);
+                                            if cfg!(target_os = "windows") && ui.add_sized([card_width - 44.0, 30.0], egui::Button::new("Install with winget")).clicked() {
+                                                self.workspace_status = match workspace::install_freeware_app(package_id) {
+                                                    Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
+                                                    Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
+                                                };
+                                            }
+                                            if ui.add_sized([card_width - 44.0, 30.0], egui::Button::new("Official website ↗")).clicked() {
+                                                if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
+                                            }
+                                        });
+                                },
+                            );
                         }
                     });
                     if filtered.is_empty() { ui.label("No freeware apps match that search."); }
