@@ -192,7 +192,9 @@ class MainActivity : Activity() {
         }
         addButton("Add audio or video…") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE); type = "video/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, 4104)
         }
