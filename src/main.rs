@@ -44,6 +44,8 @@ struct HoneycombApp {
     document_name: String,
     document_body: String,
     editor_path: Option<PathBuf>,
+    rename_path: Option<PathBuf>,
+    rename_name: String,
 }
 
 impl eframe::App for HoneycombApp {
@@ -450,19 +452,39 @@ impl eframe::App for HoneycombApp {
                     for path in self.files.clone() {
                         ui.horizontal(|ui| {
                             let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                            ui.label(&name);
-                            if path.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("txt")).unwrap_or(false) && ui.button("Edit").clicked() {
-                                match workspace::read_document(&path) {
-                                    Ok(body) => { self.document_name = path.file_stem().unwrap_or_default().to_string_lossy().to_string(); self.document_body = body; self.editor_path = Some(path.clone()); }
-                                    Err(e) => self.workspace_status = format!("Could not open document: {e:#}"),
+                            if self.rename_path.as_ref() == Some(&path) {
+                                ui.add(egui::TextEdit::singleline(&mut self.rename_name).desired_width(190.0));
+                                if ui.button("Save name").clicked() {
+                                    match workspace::files_dir().and_then(|dir| workspace::rename_file(&path, &dir, &self.rename_name)) {
+                                        Ok(new_path) => {
+                                            self.workspace_status = format!("Renamed to {}.", new_path.file_name().unwrap_or_default().to_string_lossy());
+                                            self.files = workspace::files_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                                            self.rename_path = None;
+                                            self.rename_name.clear();
+                                        }
+                                        Err(e) => self.workspace_status = format!("Rename failed: {e:#}"),
+                                    }
                                 }
-                            } else if ui.button("Open").clicked() {
-                                if let Err(e) = workspace::open_file(&path) { self.workspace_status = format!("Could not open file: {e:#}"); }
-                            }
-                            if ui.button("Delete").clicked() {
-                                match workspace::files_dir().and_then(|dir| workspace::delete_file(&path, &dir)) {
-                                    Ok(()) => self.files.retain(|p| p != &path),
-                                    Err(e) => self.workspace_status = format!("Delete failed: {e:#}"),
+                                if ui.button("Cancel").clicked() { self.rename_path = None; self.rename_name.clear(); }
+                            } else {
+                                ui.label(&name);
+                                if path.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("txt")).unwrap_or(false) && ui.button("Edit").clicked() {
+                                    match workspace::read_document(&path) {
+                                        Ok(body) => { self.document_name = path.file_stem().unwrap_or_default().to_string_lossy().to_string(); self.document_body = body; self.editor_path = Some(path.clone()); }
+                                        Err(e) => self.workspace_status = format!("Could not open document: {e:#}"),
+                                    }
+                                } else if ui.button("Open").clicked() {
+                                    if let Err(e) = workspace::open_file(&path) { self.workspace_status = format!("Could not open file: {e:#}"); }
+                                }
+                                if ui.button("Rename").clicked() {
+                                    self.rename_name = name;
+                                    self.rename_path = Some(path.clone());
+                                }
+                                if ui.button("Delete").clicked() {
+                                    match workspace::files_dir().and_then(|dir| workspace::delete_file(&path, &dir)) {
+                                        Ok(()) => self.files.retain(|p| p != &path),
+                                        Err(e) => self.workspace_status = format!("Delete failed: {e:#}"),
+                                    }
                                 }
                             }
                         });
