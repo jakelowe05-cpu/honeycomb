@@ -94,6 +94,25 @@ pub fn import_file(source: &Path, destination: &Path) -> Result<PathBuf> {
     Ok(target)
 }
 
+pub fn rename_file(path: &Path, expected_dir: &Path, new_name: &str) -> Result<PathBuf> {
+    if path.parent() != Some(expected_dir) {
+        anyhow::bail!("Refusing to rename a file outside this Honeycomb folder.");
+    }
+    if !path.is_file() {
+        anyhow::bail!("The selected file no longer exists.");
+    }
+    let clean = safe_name(new_name)?;
+    let target = expected_dir.join(clean);
+    if target == path {
+        return Ok(path.to_path_buf());
+    }
+    if target.exists() {
+        anyhow::bail!("A file with that name already exists.");
+    }
+    fs::rename(path, &target).context("Could not rename the file")?;
+    Ok(target)
+}
+
 pub fn delete_file(path: &Path, expected_dir: &Path) -> Result<()> {
     if path.parent() != Some(expected_dir) { anyhow::bail!("Refusing to delete a file outside this Honeycomb folder."); }
     if !path.is_file() { anyhow::bail!("The selected file no longer exists."); }
@@ -128,5 +147,14 @@ mod tests {
         assert!(safe_name("../outside").is_err());
         assert!(safe_name("folder\\file").is_err());
         assert!(safe_name("my notes").is_ok());
+    }
+
+    #[test]
+    fn rejects_empty_and_windows_reserved_path_characters() {
+        assert!(safe_name("").is_err());
+        assert!(safe_name("   ").is_err());
+        assert!(safe_name("notes:secret.txt").is_err());
+        assert!(safe_name("notes?.txt").is_err());
+        assert!(safe_name("a valid name.txt").is_ok());
     }
 }
