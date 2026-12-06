@@ -158,6 +158,11 @@ pub fn open_file(path: &Path) -> Result<()> {
 }
 
 fn safe_name(name: &str) -> Result<String> {
+    // Windows rejects names ending in a dot or space. Check the original
+    // input before trimming so these invalid names cannot be normalized.
+    if name.ends_with('.') || name.ends_with(' ') {
+        anyhow::bail!("File names cannot end with a dot or space.");
+    }
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed.len() > 100
         || trimmed.ends_with('.') || trimmed.ends_with(' ')
