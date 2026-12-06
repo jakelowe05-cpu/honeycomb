@@ -54,6 +54,7 @@ struct HoneycombApp {
     we_store_gb: String,
     friend_scope: String,
     friend_agreements: Vec<friends::BackupAgreement>,
+    friend_agreements_loaded: bool,
 }
 
 impl eframe::App for HoneycombApp {
@@ -82,6 +83,13 @@ impl eframe::App for HoneycombApp {
                 Ok(profile) => { self.profile = profile; self.profile_loaded = true; }
                 Err(e) => { self.workspace_status = format!("Could not load profile: {e:#}"); self.profile_loaded = true; }
             }
+        }
+        if !self.friend_agreements_loaded {
+            match friends::list() {
+                Ok(items) => self.friend_agreements = items,
+                Err(e) => self.workspace_status = format!("Could not load friend agreements: {e:#}"),
+            }
+            self.friend_agreements_loaded = true;
         }
         // Protect the complete Honeycomb personal workspace by default: profile,
         // Files, and Media. The user can still choose another source folder.
@@ -468,7 +476,15 @@ impl eframe::App for HoneycombApp {
                     }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                     ui.separator();
-                    ui.heading("Your backup agreements");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.heading("Your backup agreements");
+                        if ui.button("Refresh").clicked() {
+                            match friends::list() {
+                                Ok(items) => { self.friend_agreements = items; self.workspace_status = "Friend agreements refreshed from this device.".into(); }
+                                Err(e) => self.workspace_status = format!("Could not refresh friend agreements: {e:#}"),
+                            }
+                        }
+                    });
                     if self.friend_agreements.is_empty() {
                         ui.weak("No friend agreements yet. Add a friend above to propose specific storage terms.");
                     } else {
