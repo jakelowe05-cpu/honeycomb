@@ -147,6 +147,19 @@ pub fn delete_file(path: &Path, expected_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn open_url(url: &str) -> Result<()> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        anyhow::bail!("Only web links are allowed.");
+    }
+    #[cfg(target_os = "windows")]
+    { Command::new("cmd").args(["/C", "start", "", url]).spawn()?; }
+    #[cfg(target_os = "macos")]
+    { Command::new("open").arg(url).spawn()?; }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    { Command::new("xdg-open").arg(url).spawn()?; }
+    Ok(())
+}
+
 pub fn open_file(path: &Path) -> Result<()> {
     #[cfg(target_os = "windows")]
     { Command::new("cmd").args(["/C", "start", ""]).arg(path).spawn()?; }
