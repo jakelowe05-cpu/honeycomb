@@ -116,16 +116,15 @@ impl eframe::App for HoneycombApp {
             });
         });
         egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(20.0, 16.0))).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let current_page = self.current_page.clone();
             match current_page.as_str() {
                 "Home" => {
-                    ui.add_space(24.0);
+                    ui.add_space(6.0);
                     ui.label(egui::RichText::new("WELCOME TO HONEYCOMB").small().strong().color(egui::Color32::from_rgb(94, 128, 100)));
-                    ui.add_space(5.0);
-                    ui.heading(egui::RichText::new("Welcome to your world.").size(36.0).strong().color(egui::Color32::from_rgb(39, 59, 46)));
-                    ui.label(egui::RichText::new("Your people. Your memories. Your digital home.").size(17.0).color(egui::Color32::from_rgb(105, 116, 105)));
-                    ui.add_space(25.0);
+                    ui.add_space(3.0);
+                    ui.heading(egui::RichText::new("Welcome to your world.").size(30.0).strong().color(egui::Color32::from_rgb(39, 59, 46)));
+                    ui.label(egui::RichText::new("Your people. Your memories. Your digital home.").size(16.0).color(egui::Color32::from_rgb(105, 116, 105)));
+                    ui.add_space(12.0);
 
                     let tiles = [
                         ("⌂", "My Space", "Everything that's yours.", egui::Color32::from_rgb(218, 178, 112), "My Space"),
@@ -135,22 +134,21 @@ impl eframe::App for HoneycombApp {
                         ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
                     ];
-                    let gap = 14.0;
-                    let columns = if ui.available_width() >= 680.0 { 2 } else { 1 };
-                    let tile_width = if columns == 2 {
-                        ((ui.available_width() - gap) / 2.0).max(220.0)
-                    } else {
-                        ui.available_width().max(220.0)
-                    };
+                    let gap = 12.0;
+                    let width = ui.available_width().max(220.0);
+                    let columns = if width >= 960.0 { 3 } else if width >= 590.0 { 2 } else { 1 };
+                    let tile_width = ((width - gap * (columns - 1) as f32) / columns as f32).max(180.0);
+                    let rows = (tiles.len() + columns - 1) / columns;
+                    let tile_height = ((ui.available_height() - 150.0).max(210.0) / rows as f32).clamp(92.0, 132.0);
                     egui::Grid::new("honeycomb_home_tiles")
                         .num_columns(columns)
                         .spacing([gap, gap])
                         .show(ui, |ui| {
                             for (index, (symbol, title, description, fill, destination)) in tiles.iter().enumerate() {
                                 let label = egui::RichText::new(format!("{symbol}\n{title}\n{description}"))
-                                    .size(16.0).strong().color(egui::Color32::from_rgb(43, 54, 44));
+                                    .size(15.0).strong().color(egui::Color32::from_rgb(43, 54, 44));
                                 let response = ui.add_sized(
-                                    [tile_width, 132.0],
+                                    [tile_width, tile_height],
                                     egui::Button::new(label)
                                         .fill(*fill)
                                         .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(70, 80, 65, 35)))
@@ -536,18 +534,18 @@ impl eframe::App for HoneycombApp {
                     ui.weak("Files are stored locally in your Honeycomb Space. They are included when you back up the default Honeycomb Space folder; peer replication is not yet automatic.");
                 }
                 "Applications" => {
-                    ui.add_space(8.0);
+                    ui.add_space(4.0);
                     ui.label(egui::RichText::new("HONEYCOMB MARKETPLACE").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
-                    ui.heading(egui::RichText::new("My World").size(32.0).strong());
+                    ui.heading(egui::RichText::new("My World").size(29.0).strong());
                     ui.label("A home for useful freeware, creative tools, and optional integrations.");
-                    ui.add_space(12.0);
+                    ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Find an app");
                         ui.add(egui::TextEdit::singleline(&mut self.app_search)
                             .hint_text("Search apps and tools…")
-                            .desired_width(ui.available_width().min(320.0).max(140.0)));
+                            .desired_width(ui.available_width().min(300.0).max(130.0)));
                     });
-                    ui.add_space(12.0);
+                    ui.add_space(8.0);
                     ui.label(egui::RichText::new("START WITH THESE FREE TOOLS").small().strong().color(egui::Color32::from_rgb(104, 124, 105)));
                     let apps = [
                         ("LibreOffice", "Documents, spreadsheets and presentations", "Office", "TheDocumentFoundation.LibreOffice", "https://www.libreoffice.org/download/download-libreoffice/"),
@@ -560,48 +558,44 @@ impl eframe::App for HoneycombApp {
                         ("OBS Studio", "Record your screen and create video", "Media", "OBSProject.OBSStudio", "https://obsproject.com/download"),
                     ];
                     let query = self.app_search.to_lowercase();
-                    let mut shown = 0;
-                    // One card per row: no fixed two-column width, so the catalogue
-                    // always stays inside the available window width.
-                    for (name, description, category, package_id, url) in apps {
-                        if !query.is_empty() && !format!("{name} {description} {category}").to_lowercase().contains(&query) { continue; }
-                        egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
-                            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
-                            .rounding(egui::Rounding::same(13.0))
-                            .inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
-                                ui.set_width(ui.available_width().max(180.0));
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
+                    let filtered: Vec<_> = apps.iter().filter(|(name, description, category, _, _)| {
+                        query.is_empty() || format!("{name} {description} {category}").to_lowercase().contains(&query)
+                    }).collect();
+                    let gap = 10.0;
+                    let width = ui.available_width().max(220.0);
+                    let columns = if width >= 980.0 { 3 } else if width >= 610.0 { 2 } else { 1 };
+                    let card_width = ((width - gap * (columns - 1) as f32) / columns as f32).max(180.0);
+                    egui::Grid::new("freeware_catalog").num_columns(columns).spacing([gap, gap]).show(ui, |ui| {
+                        for (index, (name, description, category, package_id, url)) in filtered.iter().enumerate() {
+                            egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
+                                .rounding(egui::Rounding::same(12.0))
+                                .inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
+                                    ui.set_width(card_width - 20.0);
+                                    ui.set_min_width(card_width - 20.0);
+                                    ui.label(egui::RichText::new("✦").size(18.0).color(egui::Color32::from_rgb(82, 133, 88)));
+                                    ui.heading(egui::RichText::new(*name).size(19.0));
+                                    ui.label(egui::RichText::new(*category).small().color(egui::Color32::from_rgb(105, 132, 105)));
+                                    ui.label(*description);
+                                    ui.add_space(4.0);
                                     ui.vertical(|ui| {
-                                        ui.heading(name);
-                                        ui.label(egui::RichText::new(category).small().color(egui::Color32::from_rgb(105, 132, 105)));
+                                        if cfg!(target_os = "windows") && ui.add_sized([card_width - 24.0, 34.0], egui::Button::new("Install with winget")).clicked() {
+                                            self.workspace_status = match workspace::install_freeware_app(package_id) {
+                                                Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
+                                                Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
+                                            };
+                                        }
+                                        if ui.add_sized([card_width - 24.0, 34.0], egui::Button::new("Official website ↗")).clicked() {
+                                            if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
+                                        }
                                     });
                                 });
-                                ui.label(description);
-                                ui.add_space(6.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    if cfg!(target_os = "windows") && ui.add_sized([148.0, 38.0], egui::Button::new("Install with winget")).clicked() {
-                                        self.workspace_status = match workspace::install_freeware_app(package_id) {
-                                            Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
-                                            Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
-                                        };
-                                    }
-                                    if ui.add_sized([148.0, 38.0], egui::Button::new("Official website ↗")).clicked() {
-                                        if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
-                                    }
-                                });
-                            });
-                        ui.add_space(8.0);
-                        shown += 1;
-                    }
-                    if shown == 0 { ui.label("No freeware apps match that search."); }
-                    ui.add_space(12.0);
-                    egui::Frame::none().fill(egui::Color32::from_rgb(234, 240, 231))
-                        .rounding(egui::Rounding::same(11.0)).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
-                            ui.label(egui::RichText::new("A growing, open catalogue").strong());
-                            ui.label("These links open each developer's official download page. Honeycomb does not silently install software. A managed add-on installer, compatibility checks, in-app launching, and community catalogue are future work.");
-                        });
+                            if (index + 1) % columns == 0 { ui.end_row(); }
+                        }
+                    });
+                    if filtered.is_empty() { ui.label("No freeware apps match that search."); }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
+                    ui.weak("Official download links are available. Managed add-on installation, compatibility checks, and in-app launching are still future work.");
                 }
                 "Settings" => {
                     ui.heading("Settings");
@@ -616,7 +610,6 @@ impl eframe::App for HoneycombApp {
                 }
                 _ => { self.current_page = "Home".into(); }
             }
-            });
         });
         if self.auto_running { ctx.request_repaint_after(std::time::Duration::from_millis(500)); }
     }
