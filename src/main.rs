@@ -115,7 +115,8 @@ impl eframe::App for HoneycombApp {
                 });
             });
         });
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(28.0, 24.0))).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(20.0, 16.0))).show(ctx, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let current_page = self.current_page.clone();
             match current_page.as_str() {
                 "Home" => {
@@ -135,23 +136,28 @@ impl eframe::App for HoneycombApp {
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
                     ];
                     let gap = 14.0;
-                    let tile_width = ((ui.available_width() - gap) / 2.0).clamp(150.0, 360.0);
+                    let columns = if ui.available_width() >= 680.0 { 2 } else { 1 };
+                    let tile_width = if columns == 2 {
+                        ((ui.available_width() - gap) / 2.0).max(220.0)
+                    } else {
+                        ui.available_width().max(220.0)
+                    };
                     egui::Grid::new("honeycomb_home_tiles")
-                        .num_columns(2)
+                        .num_columns(columns)
                         .spacing([gap, gap])
                         .show(ui, |ui| {
                             for (index, (symbol, title, description, fill, destination)) in tiles.iter().enumerate() {
                                 let label = egui::RichText::new(format!("{symbol}\n{title}\n{description}"))
                                     .size(16.0).strong().color(egui::Color32::from_rgb(43, 54, 44));
                                 let response = ui.add_sized(
-                                    [tile_width, 142.0],
+                                    [tile_width, 132.0],
                                     egui::Button::new(label)
                                         .fill(*fill)
                                         .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(70, 80, 65, 35)))
                                         .rounding(egui::Rounding::same(16.0))
                                 );
                                 if response.clicked() { self.current_page = (*destination).into(); }
-                                if index % 2 == 1 { ui.end_row(); }
+                                if (index + 1) % columns == 0 { ui.end_row(); }
                             }
                         });
                     ui.add_space(18.0);
@@ -535,9 +541,11 @@ impl eframe::App for HoneycombApp {
                     ui.heading(egui::RichText::new("My World").size(32.0).strong());
                     ui.label("A home for useful freeware, creative tools, and optional integrations.");
                     ui.add_space(12.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Find an app");
-                        ui.add(egui::TextEdit::singleline(&mut self.app_search).hint_text("Search apps and tools…").desired_width(260.0));
+                        ui.add(egui::TextEdit::singleline(&mut self.app_search)
+                            .hint_text("Search apps and tools…")
+                            .desired_width(ui.available_width().min(320.0).max(140.0)));
                     });
                     ui.add_space(12.0);
                     ui.label(egui::RichText::new("START WITH THESE FREE TOOLS").small().strong().color(egui::Color32::from_rgb(104, 124, 105)));
@@ -553,46 +561,39 @@ impl eframe::App for HoneycombApp {
                     ];
                     let query = self.app_search.to_lowercase();
                     let mut shown = 0;
-                    egui::Grid::new("freeware_catalog").num_columns(2).spacing([14.0, 14.0]).show(ui, |ui| {
-                        for (name, description, category, package_id, url) in apps {
-                            if !query.is_empty() && !format!("{name} {description} {category}").to_lowercase().contains(&query) { continue; }
-                            egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
-                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
-                                .rounding(egui::Rounding::same(13.0))
-                                .inner_margin(egui::Margin::same(15.0)).show(ui, |ui| {
-                                    // Keep each catalogue card bounded. Without a maximum width,
-                                    // the action buttons inherit the full page width, causing the
-                                    // two-column grid to expand far beyond the visible window.
-                                    ui.set_min_width(300.0);
-                                    ui.set_max_width(330.0);
-                                    ui.set_width(330.0);
-                                    ui.horizontal(|ui| {
-                                        ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
-                                        ui.vertical(|ui| {
-                                            ui.heading(name);
-                                            ui.label(egui::RichText::new(category).small().color(egui::Color32::from_rgb(105, 132, 105)));
-                                        });
-                                    });
-                                    ui.label(description);
-                                    ui.add_space(6.0);
-                                    ui.horizontal(|ui| {
-                                        let install_width = 148.0;
-                                        let website_width = 148.0;
-                                        if cfg!(target_os = "windows") && ui.add_sized([install_width, 38.0], egui::Button::new("Install with winget")).clicked() {
-                                            self.workspace_status = match workspace::install_freeware_app(package_id) {
-                                                Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
-                                                Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
-                                            };
-                                        }
-                                        if ui.add_sized([website_width, 38.0], egui::Button::new("Official website ↗")).clicked() {
-                                            if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
-                                        }
+                    // One card per row: no fixed two-column width, so the catalogue
+                    // always stays inside the available window width.
+                    for (name, description, category, package_id, url) in apps {
+                        if !query.is_empty() && !format!("{name} {description} {category}").to_lowercase().contains(&query) { continue; }
+                        egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
+                            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
+                            .rounding(egui::Rounding::same(13.0))
+                            .inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+                                ui.set_width(ui.available_width().max(180.0));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
+                                    ui.vertical(|ui| {
+                                        ui.heading(name);
+                                        ui.label(egui::RichText::new(category).small().color(egui::Color32::from_rgb(105, 132, 105)));
                                     });
                                 });
-                            shown += 1;
-                            if shown % 2 == 0 { ui.end_row(); }
-                        }
-                    });
+                                ui.label(description);
+                                ui.add_space(6.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if cfg!(target_os = "windows") && ui.add_sized([148.0, 38.0], egui::Button::new("Install with winget")).clicked() {
+                                        self.workspace_status = match workspace::install_freeware_app(package_id) {
+                                            Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
+                                            Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
+                                        };
+                                    }
+                                    if ui.add_sized([148.0, 38.0], egui::Button::new("Official website ↗")).clicked() {
+                                        if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
+                                    }
+                                });
+                            });
+                        ui.add_space(8.0);
+                        shown += 1;
+                    }
                     if shown == 0 { ui.label("No freeware apps match that search."); }
                     ui.add_space(12.0);
                     egui::Frame::none().fill(egui::Color32::from_rgb(234, 240, 231))
@@ -615,6 +616,7 @@ impl eframe::App for HoneycombApp {
                 }
                 _ => { self.current_page = "Home".into(); }
             }
+            });
         });
         if self.auto_running { ctx.request_repaint_after(std::time::Duration::from_millis(500)); }
     }
