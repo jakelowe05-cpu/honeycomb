@@ -197,7 +197,7 @@ class MainActivity : Activity() {
     private fun safeFileName(value: String): String? {
         val name = value.trim()
         if (name.isBlank() || name.length > 100 || name == "." || name == "..") return null
-        if (name.any { it.isISOControl() || it in charArrayOf('/', '\\\\', ':', '*', '?', '"', '<', '>', '|') }) return null
+        if (name.any { it.isISOControl() || it in charArrayOf('/', '\\', ':', '*', '?', '"', '<', '>', '|') }) return null
         return name
     }
 
