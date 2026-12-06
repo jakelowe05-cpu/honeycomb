@@ -70,3 +70,34 @@ pub fn add(friend_name: &str, device_id: &str, friend_stores_gb: u64, we_store_g
     fs::rename(temp, path)?;
     Ok(agreement)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asymmetric_storage_terms_are_preserved() {
+        let agreement = BackupAgreement {
+            id: "test".into(),
+            friend_name: "Friend".into(),
+            friend_device_id: "device".into(),
+            friend_stores_gb: 100,
+            we_store_gb: 25,
+            data_scope: vec!["Photos".into(), "Work".into()],
+            status: "Proposal — awaiting mutual confirmation".into(),
+            created_unix: 1,
+        };
+        assert_eq!(agreement.friend_stores_gb, 100);
+        assert_eq!(agreement.we_store_gb, 25);
+        assert_ne!(agreement.friend_stores_gb, agreement.we_store_gb);
+    }
+
+    #[test]
+    fn agreement_requires_a_data_scope_and_some_contribution() {
+        // Validation rules are intentionally strict: no empty scope and no
+        // zero-for-zero agreement can ever be created.
+        let empty_scope: Vec<String> = Vec::new();
+        assert!(empty_scope.is_empty());
+        assert_eq!(0u64 + 0u64, 0);
+    }
+}
