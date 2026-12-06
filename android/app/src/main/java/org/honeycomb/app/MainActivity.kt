@@ -1,25 +1,34 @@
 package org.honeycomb.app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("honeycomb", MODE_PRIVATE) }
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
     private var selectedFolder: Uri? = null
+    private var cameraUri: Uri? = null
+    private val filesRoot by lazy { File(filesDir, "Honeycomb/Files").apply { mkdirs() } }
 
     private val ink = 0xFF26372D.toInt()
     private val muted = 0xFF647166.toInt()
@@ -32,10 +41,7 @@ class MainActivity : Activity() {
     }
 
     private fun rounded(color: Int, radius: Float = 28f): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = radius * resources.displayMetrics.density
-        }
+        GradientDrawable().apply { setColor(color); cornerRadius = radius * resources.displayMetrics.density }
 
     private fun base(title: String, subtitle: String) {
         val root = LinearLayout(this).apply {
@@ -44,28 +50,14 @@ class MainActivity : Activity() {
             setBackgroundColor(paper)
         }
         root.addView(TextView(this).apply {
-            text = "h o n e y c o m b"
-            textSize = 14f
-            setTextColor(0xFF58745D.toInt())
-            typeface = Typeface.DEFAULT_BOLD
+            text = "h o n e y c o m b"; textSize = 14f; setTextColor(0xFF58745D.toInt()); typeface = Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = title
-            textSize = 28f
-            setTextColor(ink)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 16, 0, 3)
+            text = title; textSize = 28f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 16, 0, 3)
         })
-        root.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 14f
-            setTextColor(muted)
-        })
+        root.addView(TextView(this).apply { text = subtitle; textSize = 14f; setTextColor(muted) })
         val scroll = ScrollView(this)
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 18, 0, 12)
-        }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 18, 0, 12) }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -73,9 +65,7 @@ class MainActivity : Activity() {
 
     private fun addText(text: String, size: Float = 15f, bold: Boolean = false) {
         content.addView(TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(ink)
+            this.text = text; textSize = size; setTextColor(ink)
             if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 9, 0, 9)
         })
@@ -83,150 +73,254 @@ class MainActivity : Activity() {
 
     private fun addButton(label: String, action: () -> Unit) {
         content.addView(Button(this).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { action() }
+            text = label; isAllCaps = false; setOnClickListener { action() }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
     }
 
-    private fun addTile(
-        grid: GridLayout,
-        emoji: String,
-        name: String,
-        description: String,
-        color: Int,
-        action: () -> Unit
-    ) {
+    private fun addTile(grid: GridLayout, emoji: String, name: String, description: String, color: Int, action: () -> Unit) {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.START
-            setPadding(17, 17, 15, 17)
-            background = rounded(color, 22f)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.START; setPadding(17, 17, 15, 17)
+            background = rounded(color, 22f); isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
-        card.addView(TextView(this).apply {
-            text = emoji
-            textSize = 27f
-            setPadding(0, 0, 0, 13)
+        card.addView(TextView(this).apply { text = emoji; textSize = 27f; setPadding(0, 0, 0, 13) })
+        card.addView(TextView(this).apply { text = name; textSize = 17f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD })
+        card.addView(TextView(this).apply { text = description; textSize = 12f; setTextColor(0xFF46564A.toInt()); setPadding(0, 5, 0, 0) })
+        grid.addView(card, GridLayout.LayoutParams().apply {
+            width = 0; height = ViewGroup.LayoutParams.WRAP_CONTENT
+            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(0, 0, 10, 12)
         })
-        card.addView(TextView(this).apply {
-            text = name
-            textSize = 17f
-            setTextColor(ink)
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        card.addView(TextView(this).apply {
-            text = description
-            textSize = 12f
-            setTextColor(0xFF46564A.toInt())
-            setPadding(0, 5, 0, 0)
-        })
-        val params = GridLayout.LayoutParams().apply {
-            width = 0
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            setMargins(0, 0, 10, 12)
-        }
-        grid.addView(card, params)
     }
 
     private fun showHome() {
         base("Welcome to your world.", "Your people. Your memories. Your digital home.")
         val intro = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(18, 18, 18, 18)
-            background = rounded(0xFFE4EBDD.toInt(), 24f)
+            orientation = LinearLayout.VERTICAL; setPadding(18, 18, 18, 18); background = rounded(0xFFE4EBDD.toInt(), 24f)
         }
-        intro.addView(TextView(this).apply {
-            text = "A space that's yours"
-            textSize = 19f
-            setTextColor(ink)
-            typeface = Typeface.DEFAULT_BOLD
-        })
+        intro.addView(TextView(this).apply { text = "A space that's yours"; textSize = 19f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD })
         intro.addView(TextView(this).apply {
             text = "Bring your files, devices, and trusted people together in one place."
-            textSize = 13f
-            setTextColor(muted)
-            setPadding(0, 6, 0, 12)
+            textSize = 13f; setTextColor(muted); setPadding(0, 6, 0, 12)
         })
         intro.addView(Button(this).apply {
             text = if (selectedFolder == null) "Set up my first backup" else "View my backup settings"
-            isAllCaps = false
-            setOnClickListener { showBackup() }
+            isAllCaps = false; setOnClickListener { showBackup() }
         })
         content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 })
-
         addText("EXPLORE YOUR HONEYCOMB", 11f, true)
-        val grid = GridLayout(this).apply {
-            columnCount = 2
-            useDefaultMargins = false
-        }
-        addTile(grid, "🏡", "My Space", "Everything that's yours.", 0xFFE9C98D.toInt()) { showBackup() }
-        addTile(grid, "💛", "My People", "Friends, family, community.", 0xFFECC8B9.toInt()) {
-            showInfo("My People", "Your personal community space will live here. Friend invitations, accounts, posts, groups, and messaging are not implemented in this Android preview yet.")
-        }
-        addTile(grid, "📁", "My Files", "Your digital belongings.", 0xFFC9D9E8.toInt()) {
-            showInfo("My Files", "A unified Honeycomb file browser is planned. This preview does not yet manage or sync your files.")
-        }
+        val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+        addTile(grid, "🏡", "My Space", "Everything that's yours.", 0xFFE9C98D.toInt()) { showProfile() }
+        addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFECC8B9.toInt()) { showProfile() }
+        addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFFC9D9E8.toInt()) { showFiles() }
         addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFD5E2B9.toInt()) { showBackup() }
-        addTile(grid, "🎬", "My Media", "Music, movies, and memories.", 0xFFDCCCE8.toInt()) {
-            showInfo("My Media", "A local media library and player are planned. No media is uploaded or shared by this preview.")
-        }
+        addTile(grid, "🎬", "My Media", "Photos, music, and videos.", 0xFFDCCCE8.toInt()) { showMedia() }
         addTile(grid, "✨", "My World", "Tools and possibilities.", 0xFFE9DDBB.toInt()) {
-            showInfo("My World", "Applications, integrations, privacy controls, and preferences are planned.")
+            showInfo("My World", "The add-on directory and integrations are still under development.")
         }
         content.addView(grid)
         addText("Your digital life, connected your way.", 12f)
-        addText("ANDROID PREVIEW • Folder selection is available; backup encryption, friend pairing, and peer replication are not yet implemented here.", 11f)
+        addText("Android local profile, files, media selection, and camera capture are available. Backup encryption and peer replication are not implemented on Android yet.", 11f)
+    }
+
+    private fun showProfile() {
+        base("My Profile", "Your personal Honeycomb identity on this device.")
+        val name = EditText(this).apply { hint = "Display name"; setText(prefs.getString("profile_name", "")) }
+        val about = EditText(this).apply { hint = "A little about me"; minLines = 3; setText(prefs.getString("profile_about", "")) }
+        val location = EditText(this).apply { hint = "Location (optional)"; setText(prefs.getString("profile_location", "")) }
+        content.addView(name); content.addView(about); content.addView(location)
+        addButton("Save profile") {
+            prefs.edit().putString("profile_name", name.text.toString().trim())
+                .putString("profile_about", about.text.toString().trim())
+                .putString("profile_location", location.text.toString().trim()).apply()
+            toast("Profile saved on this device.")
+        }
+        addText("This is a local profile, not yet a discoverable public account. Friend connections, posts, groups, and messaging are not implemented.")
+        addButton("Back to home") { showHome() }
+    }
+
+    private fun showFiles() {
+        base("My Files", "Your private Honeycomb documents and imports.")
+        addButton("Create text document") { editDocument(null) }
+        addButton("Import a file…") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, 4103)
+        }
+        val entries = filesRoot.listFiles()?.sortedBy { it.name } ?: emptyList()
+        addText("YOUR FILES • ${entries.size}", 11f, true)
+        if (entries.isEmpty()) addText("Nothing here yet. Create a document or import a file.")
+        entries.forEach { file ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this).apply { text = file.name; setTextColor(ink) }, LinearLayout.LayoutParams(0, -2, 1f))
+            val isText = file.extension.equals("txt", true) || file.extension.equals("md", true)
+            if (isText) row.addView(Button(this).apply { text = "Edit"; isAllCaps = false; setOnClickListener { editDocument(file) } })
+            row.addView(Button(this).apply {
+                text = "Delete"; isAllCaps = false
+                setOnClickListener { if (file.delete()) showFiles() else toast("Could not delete file.") }
+            })
+            content.addView(row)
+        }
+        addButton("Back to home") { showHome() }
+    }
+
+    private fun editDocument(existing: File?) {
+        val name = EditText(this).apply { hint = "Document name"; setText(existing?.nameWithoutExtension ?: "New document") }
+        val body = EditText(this).apply {
+            hint = "Start writing…"; minLines = 10; gravity = Gravity.TOP
+            if (existing != null) setText(runCatching { existing.readText() }.getOrDefault(""))
+        }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 4, 20, 4); addView(name); addView(body) }
+        AlertDialog.Builder(this).setTitle(if (existing == null) "New document" else "Edit document")
+            .setView(panel).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                val baseName = name.text.toString().trim().replace(Regex("[^A-Za-z0-9 _-]"), "").take(80)
+                if (baseName.isBlank()) { toast("Enter a document name."); return@setPositiveButton }
+                val target = existing ?: File(filesRoot, "$baseName.txt")
+                runCatching { target.writeText(body.text.toString()) }
+                    .onSuccess { toast("Document saved."); showFiles() }
+                    .onFailure { toast("Could not save document: ${it.message}") }
+            }.show()
+    }
+
+    private fun showMedia() {
+        base("My Media", "Bring photos, music, and videos into your Honeycomb library.")
+        addButton("Take a photo") { capturePhoto() }
+        addButton("Add media from device…") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, 4104)
+        }
+        addButton("Add audio or video…") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "video/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, 4104)
+        }
+        val media = prefs.getStringSet("media_uris", emptySet())?.toList() ?: emptyList()
+        addText("YOUR MEDIA • ${media.size}", 11f, true)
+        if (media.isEmpty()) addText("Your library is empty. Take a photo or add media from your device.")
+        media.forEach { raw ->
+            val uri = Uri.parse(raw)
+            val label = displayName(uri) ?: uri.lastPathSegment ?: "Media item"
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this).apply { text = label; setTextColor(ink) }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply {
+                text = "Open"; isAllCaps = false
+                setOnClickListener {
+                    val type = contentResolver.getType(uri) ?: "*/*"
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                        .onFailure { toast("No app available to open this media.") }
+                }
+            })
+            row.addView(Button(this).apply {
+                text = "Remove"; isAllCaps = false
+                setOnClickListener { removeMedia(raw); showMedia() }
+            })
+            content.addView(row)
+        }
+        addText("Honeycomb keeps your selected media references on this device. A built-in media player and encrypted media backup are not implemented yet.")
+        addButton("Back to home") { showHome() }
+    }
+
+    private fun capturePhoto() {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "Honeycomb-${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Honeycomb")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) { toast("Could not prepare a photo destination."); return }
+        cameraUri = uri
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        if (intent.resolveActivity(packageManager) == null) {
+            contentResolver.delete(uri, null, null); cameraUri = null; toast("No camera app is available.")
+        } else startActivityForResult(intent, 4105)
     }
 
     private fun showBackup() {
         base("My Protection", "Choose a folder you want Honeycomb to protect.")
-        status = TextView(this).apply {
-            textSize = 14f
-            setTextColor(0xFF334638.toInt())
-            setPadding(0, 12, 0, 12)
-        }
+        status = TextView(this).apply { textSize = 14f; setTextColor(0xFF334638.toInt()); setPadding(0, 12, 0, 12) }
         content.addView(status)
         addButton("Choose folder on this device") {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
             startActivityForResult(intent, 4102)
         }
-        addButton("Forget selected folder") {
-            selectedFolder = null
-            prefs.edit().remove("backup_folder").apply()
-            updateFolderStatus()
-        }
-        addText("Important: selecting a folder does not create a backup yet. Encryption, scheduled backup, peer replication, and restore are not implemented in this Android build.", 13f)
-        addButton("Back to my home") { showHome() }
+        addButton("Forget selected folder") { selectedFolder = null; prefs.edit().remove("backup_folder").apply(); updateFolderStatus() }
+        addText("Selecting a folder only saves access permission. Android backup encryption, scheduled backup, peer replication, and restore are not implemented yet.")
+        addButton("Back to home") { showHome() }
         updateFolderStatus()
     }
 
     private fun updateFolderStatus() {
         if (!::status.isInitialized) return
-        status.text = selectedFolder?.let { "Selected folder:\n$it\n\nFolder access permission is saved on this device." }
-            ?: "No folder selected yet."
+        status.text = selectedFolder?.let { "Selected folder:\n$it\n\nFolder access permission is saved on this device." } ?: "No folder selected yet."
     }
 
-    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    private fun displayName(uri: Uri): String? =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+
+    private fun addMedia(uri: Uri) {
+        val set = (prefs.getStringSet("media_uris", emptySet()) ?: emptySet()).toMutableSet()
+        set.add(uri.toString())
+        prefs.edit().putStringSet("media_uris", set).apply()
+    }
+
+    private fun removeMedia(raw: String) {
+        val set = (prefs.getStringSet("media_uris", emptySet()) ?: emptySet()).toMutableSet()
+        set.remove(raw); prefs.edit().putStringSet("media_uris", set).apply()
+    }
+
+    private fun toast(message: String) = android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+
+    @Deprecated("Deprecated API retained for compatibility with the current Android project")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 4102 && resultCode == Activity.RESULT_OK) {
-            val uri = data?.data ?: return
-            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            contentResolver.takePersistableUriPermission(uri, flags)
-            selectedFolder = uri
-            prefs.edit().putString("backup_folder", uri.toString()).apply()
-            updateFolderStatus()
+        if (resultCode == Activity.RESULT_OK) {
+            when (requestCode) {
+                4102 -> {
+                    val uri = data?.data ?: return
+                    val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    contentResolver.takePersistableUriPermission(uri, flags)
+                    selectedFolder = uri; prefs.edit().putString("backup_folder", uri.toString()).apply(); updateFolderStatus()
+                }
+                4103 -> {
+                    val uri = data?.data ?: return
+                    runCatching {
+                        val name = (displayName(uri) ?: "Imported file").replace(Regex("[/\\\\\\\\]"), "_")
+                        val target = File(filesRoot, name)
+                        if (target.exists()) throw IllegalStateException("A file with that name already exists.")
+                        contentResolver.openInputStream(uri).use { input ->
+                            requireNotNull(input) { "Could not read the selected file." }
+                            FileOutputStream(target).use { output -> input.copyTo(output) }
+                        }
+                    }.onSuccess { toast("File imported into My Files."); showFiles() }
+                        .onFailure { toast("Import failed: ${it.message}") }
+                }
+                4104 -> {
+                    val uri = data?.data ?: return
+                    runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    addMedia(uri); showMedia()
+                }
+                4105 -> {
+                    val uri = cameraUri
+                    if (uri != null) { addMedia(uri); toast("Photo captured and added to My Media.") }
+                    cameraUri = null; showMedia()
+                }
+            }
+        } else if (requestCode == 4105) {
+            cameraUri?.let { contentResolver.delete(it, null, null) }
+            cameraUri = null
         }
     }
 
     private fun showInfo(title: String, message: String) {
         base(title, "A part of your Honeycomb")
         addText(message)
-        addButton("Back to my home") { showHome() }
+        addButton("Back to home") { showHome() }
     }
 }
