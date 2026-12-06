@@ -155,6 +155,10 @@ class MainActivity : Activity() {
             val isText = file.extension.equals("txt", true) || file.extension.equals("md", true)
             if (isText) row.addView(Button(this).apply { text = "Edit"; isAllCaps = false; setOnClickListener { editDocument(file) } })
             row.addView(Button(this).apply {
+                text = "Rename"; isAllCaps = false
+                setOnClickListener { renameFile(file) }
+            })
+            row.addView(Button(this).apply {
                 text = "Delete"; isAllCaps = false
                 setOnClickListener { if (file.delete()) showFiles() else toast("Could not delete file.") }
             })
@@ -172,12 +176,67 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 4, 20, 4); addView(name); addView(body) }
         AlertDialog.Builder(this).setTitle(if (existing == null) "New document" else "Edit document")
             .setView(panel).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                val baseName = name.text.toString().trim().replace(Regex("[^A-Za-z0-9 _-]"), "").take(80)
-                if (baseName.isBlank()) { toast("Enter a document name."); return@setPositiveButton }
-                val target = existing ?: File(filesRoot, "$baseName.txt")
-                runCatching { target.writeText(body.text.toString()) }
+                val baseName = name.text.toString().trim()
+                val cleanName = safeFileName(baseName)
+                if (cleanName == null) { toast("Use a file name without path characters."); return@setPositiveButton }
+                val target = File(filesRoot, "$cleanName.txt")
+                if (existing == null && target.exists()) {
+                    toast("A file with that name already exists.")
+                    return@setPositiveButton
+                }
+                if (existing != null && target != existing && target.exists()) {
+                    toast("A file with that name already exists.")
+                    return@setPositiveButton
+                }
+                runCatching { writeDocumentSafely(existing, target, body.text.toString()) }
                     .onSuccess { toast("Document saved."); showFiles() }
                     .onFailure { toast("Could not save document: ${it.message}") }
+            }.show()
+    }
+
+    private fun safeFileName(value: String): String? {
+        val name = value.trim()
+        if (name.isBlank() || name.length > 100 || name == "." || name == "..") return null
+        if (name.any { it.isISOControl() || it in charArrayOf('/', '\\\\', ':', '*', '?', '"', '<', '>', '|') }) return null
+        return name
+    }
+
+    private fun writeDocumentSafely(existing: File?, target: File, body: String) {
+        require(target.canonicalFile.parentFile == filesRoot.canonicalFile) { "Invalid destination." }
+        val temp = File(filesRoot, ".hny-tmp-${System.nanoTime()}")
+        val backup = File(filesRoot, ".hny-bak-${System.nanoTime()}")
+        try {
+            FileOutputStream(temp).use { it.write(body.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+            val replacing = target.exists()
+            if (replacing && !target.renameTo(backup)) error("Could not stage the previous document.")
+            if (!temp.renameTo(target)) {
+                if (replacing) backup.renameTo(target)
+                error("Could not finalize the saved document.")
+            }
+            backup.delete()
+            if (existing != null && existing != target) existing.delete()
+        } finally {
+            temp.delete()
+            if (backup.exists() && !target.exists()) backup.renameTo(target)
+            backup.delete()
+        }
+    }
+
+    private fun renameFile(file: File) {
+        val field = EditText(this).apply { hint = "New file name"; setText(file.name) }
+        AlertDialog.Builder(this).setTitle("Rename file").setView(field)
+            .setNegativeButton("Cancel", null).setPositiveButton("Rename") { _, _ ->
+                val clean = safeFileName(field.text.toString())
+                if (clean == null) { toast("Use a valid file name."); return@setPositiveButton }
+                val target = File(filesRoot, clean)
+                if (target == file) return@setPositiveButton
+                if (target.exists()) { toast("A file with that name already exists."); return@setPositiveButton }
+                if (file.canonicalFile.parentFile != filesRoot.canonicalFile || !file.renameTo(target)) {
+                    toast("Could not rename this file.")
+                } else {
+                    toast("File renamed.")
+                    showFiles()
+                }
             }.show()
     }
 
