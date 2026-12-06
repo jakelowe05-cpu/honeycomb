@@ -166,7 +166,7 @@ impl eframe::App for HoneycombApp {
                         .rounding(egui::Rounding::same(14.0))
                         .inner_margin(egui::Margin::symmetric(18.0, 13.0))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(egui::RichText::new("⌘").size(25.0).color(egui::Color32::from_rgb(79, 112, 83)));
                                 ui.vertical(|ui| {
                                     ui.label(egui::RichText::new("A space that belongs to you").strong().size(16.0));
@@ -224,14 +224,14 @@ impl eframe::App for HoneycombApp {
                     ui.add_space(8.0);
                     ui.group(|ui| {
                         ui.heading("Protect a folder");
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Folder to protect");
                             ui.text_edit_singleline(&mut self.backup_source);
                             if ui.button("Browse…").clicked() {
                                 if let Some(path) = rfd::FileDialog::new().pick_folder() { self.backup_source = path.to_string_lossy().to_string(); }
                             }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Backup repository");
                             ui.text_edit_singleline(&mut self.backup_repo);
                             if ui.button("Browse…").clicked() {
@@ -242,7 +242,7 @@ impl eframe::App for HoneycombApp {
                         ui.add(egui::TextEdit::singleline(&mut self.backup_passphrase).password(true));
                         ui.label("Confirm passphrase");
                         ui.add(egui::TextEdit::singleline(&mut self.backup_confirm).password(true));
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             if ui.button("Create snapshot now").clicked() { self.create_snapshot(); }
                             if ui.button("Refresh history").clicked() { self.refresh_snapshots(); }
                         });
@@ -272,7 +272,7 @@ impl eframe::App for HoneycombApp {
                                     ui.selectable_value(&mut self.schedule_weekday, day as u32, *name);
                                 }
                             });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Time");
                             ui.add(egui::DragValue::new(&mut self.schedule_hour).clamp_range(0..=23).suffix(" h"));
                             ui.add(egui::DragValue::new(&mut self.schedule_minute).clamp_range(0..=59).suffix(" min"));
@@ -305,14 +305,14 @@ impl eframe::App for HoneycombApp {
                     ui.separator();
                     ui.heading("Trusted device pairing");
                     ui.label("Both devices must be running Honeycomb and reachable over the network.");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("One-time pairing code");
                         ui.text_edit_singleline(&mut self.pairing_code);
                         if ui.button("Generate").clicked() { self.pairing_code = pairing::generate_pairing_code(); self.pairing_status = "Share this code with the other device.".into(); }
                     });
-                    ui.horizontal(|ui| { ui.label("Peer address"); ui.text_edit_singleline(&mut self.peer_address); });
-                    ui.horizontal(|ui| { ui.label("Listen address"); ui.text_edit_singleline(&mut self.pair_bind_address); });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| { ui.label("Peer address"); ui.text_edit_singleline(&mut self.peer_address); });
+                    ui.horizontal_wrapped(|ui| { ui.label("Listen address"); ui.text_edit_singleline(&mut self.pair_bind_address); });
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Pair with peer").clicked() {
                             if self.pairing_code.trim().len() < 8 { self.pairing_status = "Pairing code must be at least 8 characters.".into(); }
                             else if self.peer_address.trim().is_empty() { self.pairing_status = "Enter peer address, e.g. 192.168.1.20:45820.".into(); }
@@ -343,7 +343,7 @@ impl eframe::App for HoneycombApp {
                     ui.separator();
                     ui.heading("Encrypted backup transfer (experimental)");
                     ui.label("Send an existing .hny encrypted file to a trusted peer, or receive one. This is a one-time file transfer, not automatic backup replication.");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Receive on");
                         ui.text_edit_singleline(&mut self.transfer_bind_address);
                         if ui.button("Start receiving").clicked() {
@@ -363,7 +363,7 @@ impl eframe::App for HoneycombApp {
                             }
                         }
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Choose and send encrypted file…").clicked() {
                             if self.peer_address.trim().is_empty() {
                                 self.transfer_status = "Enter the receiving device address in the Peer address field above.".into();
@@ -381,7 +381,7 @@ impl eframe::App for HoneycombApp {
                 "Media" => {
                     ui.heading("My Media");
                     ui.label("Import your personal photos, music, and videos into Honeycomb.");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Import media…").clicked() {
                             if let Some(source) = rfd::FileDialog::new().pick_file() {
                                 match workspace::media_dir().and_then(|dir| workspace::import_file(&source, &dir)) {
@@ -400,7 +400,7 @@ impl eframe::App for HoneycombApp {
                     ui.separator();
                     ui.heading(format!("Your media ({})", self.media.len()));
                     for path in self.media.clone() {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(path.file_name().unwrap_or_default().to_string_lossy());
                             if ui.button("Play / Open").clicked() {
                                 if let Err(e) = workspace::open_file(&path) { self.workspace_status = format!("Could not open media: {e:#}"); }
@@ -440,7 +440,7 @@ impl eframe::App for HoneycombApp {
                 "Files" => {
                     ui.heading("My Files");
                     ui.label("Create and manage files in your private Honeycomb space.");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Import file…").clicked() {
                             if let Some(source) = rfd::FileDialog::new().pick_file() {
                                 match workspace::files_dir().and_then(|dir| workspace::import_file(&source, &dir)) {
@@ -464,7 +464,7 @@ impl eframe::App for HoneycombApp {
                         ui.label("Document name");
                         ui.text_edit_singleline(&mut self.document_name);
                         ui.add(egui::TextEdit::multiline(&mut self.document_body).desired_rows(12).desired_width(f32::INFINITY));
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             if ui.button("Save document").clicked() {
                                 let result = if let Some(path) = &self.editor_path {
                                     workspace::save_document(path, &self.document_body).map(|_| path.clone())
@@ -493,7 +493,7 @@ impl eframe::App for HoneycombApp {
                     }
                     ui.heading(format!("Your files ({})", self.files.len()));
                     for path in self.files.clone() {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
                             if self.rename_path.as_ref() == Some(&path) {
                                 ui.add(egui::TextEdit::singleline(&mut self.rename_name).desired_width(190.0));
