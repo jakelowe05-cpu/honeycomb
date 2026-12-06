@@ -3,6 +3,7 @@ mod identity;
 mod pairing;
 mod peer;
 mod vault;
+mod workspace;
 
 use eframe::egui;
 use std::{path::PathBuf, sync::{mpsc, Arc, atomic::{AtomicBool, Ordering}}};
@@ -35,6 +36,14 @@ struct HoneycombApp {
     transfer_status: String,
     transfer_rx: Option<mpsc::Receiver<String>>,
     current_page: String,
+    profile: workspace::Profile,
+    profile_loaded: bool,
+    workspace_status: String,
+    files: Vec<PathBuf>,
+    media: Vec<PathBuf>,
+    document_name: String,
+    document_body: String,
+    editor_path: Option<PathBuf>,
 }
 
 impl eframe::App for HoneycombApp {
@@ -58,6 +67,12 @@ impl eframe::App for HoneycombApp {
             }
         }
         if self.current_page.is_empty() { self.current_page = "Home".into(); }
+        if !self.profile_loaded {
+            match workspace::load_profile() {
+                Ok(profile) => { self.profile = profile; self.profile_loaded = true; }
+                Err(e) => { self.workspace_status = format!("Could not load profile: {e:#}"); self.profile_loaded = true; }
+            }
+        }
 
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -320,20 +335,140 @@ impl eframe::App for HoneycombApp {
                     ui.weak("Experimental: this transfer sends only encrypted containers and does not yet manage storage quotas, manifests, retries, version sync, or verified replica counts.");
                 }
                 "Media" => {
-                    ui.heading("Media");
-                    ui.label("Personal media library and local playback are planned.");
-                    ui.label("Jellyfin is being considered as an optional open-source media-server integration.");
-                    ui.weak("No streaming-service integration or media player is included in this preview.");
+                    ui.heading("My Media");
+                    ui.label("Import your personal photos, music, and videos into Honeycomb.");
+                    ui.horizontal(|ui| {
+                        if ui.button("Import media…").clicked() {
+                            if let Some(source) = rfd::FileDialog::new().pick_file() {
+                                match workspace::media_dir().and_then(|dir| workspace::import_file(&source, &dir)) {
+                                    Ok(path) => self.workspace_status = format!("Added {} to My Media.", path.file_name().unwrap_or_default().to_string_lossy()),
+                                    Err(e) => self.workspace_status = format!("Media import failed: {e:#}"),
+                                }
+                            }
+                        }
+                        if ui.button("Refresh library").clicked() {
+                            self.media = workspace::media_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                        }
+                    });
+                    if self.media.is_empty() {
+                        self.media = workspace::media_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                    }
+                    ui.separator();
+                    ui.heading(format!("Your media ({})", self.media.len()));
+                    for path in self.media.clone() {
+                        ui.horizontal(|ui| {
+                            ui.label(path.file_name().unwrap_or_default().to_string_lossy());
+                            if ui.button("Play / Open").clicked() {
+                                if let Err(e) = workspace::open_file(&path) { self.workspace_status = format!("Could not open media: {e:#}"); }
+                            }
+                            if ui.button("Remove").clicked() {
+                                match workspace::media_dir().and_then(|dir| workspace::delete_file(&path, &dir)) {
+                                    Ok(()) => self.media.retain(|p| p != &path),
+                                    Err(e) => self.workspace_status = format!("Remove failed: {e:#}"),
+                                }
+                            }
+                        });
+                    }
+                    if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
+                    ui.weak("Playback opens supported media in your computer's default player. Built-in playback, photo organization, and device-to-device media sync are not included yet.");
                 }
                 "People" | "Connections" => {
-                    ui.heading("People");
-                    ui.label("Every Honeycomb installation is intended to have its own personal community space.");
-                    ui.weak("Profiles, posts, comments, groups, discovery, and messaging are planned and are not functional in this preview.");
+                    ui.heading("My Profile");
+                    ui.label("Your local Honeycomb identity. This profile is stored on this device.");
+                    ui.add_space(8.0);
+                    ui.label("Display name");
+                    ui.text_edit_singleline(&mut self.profile.display_name);
+                    ui.label("About me");
+                    ui.add(egui::TextEdit::multiline(&mut self.profile.about).desired_rows(4).desired_width(f32::INFINITY));
+                    ui.label("Location (optional)");
+                    ui.text_edit_singleline(&mut self.profile.location);
+                    if ui.button("Save profile").clicked() {
+                        match workspace::save_profile(&self.profile) {
+                            Ok(()) => self.workspace_status = "Profile saved on this device.".into(),
+                            Err(e) => self.workspace_status = format!("Could not save profile: {e:#}"),
+                        }
+                    }
+                    if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
+                    ui.separator();
+                    ui.weak("This is a working local profile. Friend discovery, shared posts, comments, groups, and messaging are not implemented yet.");
                 }
                 "Files" => {
-                    ui.heading("Files");
-                    ui.label("A unified Honeycomb file browser and optional sharing controls are planned.");
-                    ui.weak("For now, select a folder in Backup to protect it with an encrypted local snapshot.");
+                    ui.heading("My Files");
+                    ui.label("Create and manage files in your private Honeycomb space.");
+                    ui.horizontal(|ui| {
+                        if ui.button("Import file…").clicked() {
+                            if let Some(source) = rfd::FileDialog::new().pick_file() {
+                                match workspace::files_dir().and_then(|dir| workspace::import_file(&source, &dir)) {
+                                    Ok(path) => { self.workspace_status = format!("Imported {}.", path.file_name().unwrap_or_default().to_string_lossy()); }
+                                    Err(e) => self.workspace_status = format!("Import failed: {e:#}"),
+                                }
+                            }
+                        }
+                        if ui.button("New text document").clicked() {
+                            self.editor_path = None;
+                            self.document_name = "New document".into();
+                            self.document_body.clear();
+                        }
+                        if ui.button("Refresh").clicked() {
+                            self.files = workspace::files_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                        }
+                    });
+                    if !self.document_name.is_empty() || self.editor_path.is_some() {
+                        ui.separator();
+                        ui.heading(if self.editor_path.is_some() { "Edit document" } else { "New document" });
+                        ui.label("Document name");
+                        ui.text_edit_singleline(&mut self.document_name);
+                        ui.add(egui::TextEdit::multiline(&mut self.document_body).desired_rows(12).desired_width(f32::INFINITY));
+                        ui.horizontal(|ui| {
+                            if ui.button("Save document").clicked() {
+                                let result = if let Some(path) = &self.editor_path {
+                                    workspace::save_document(path, &self.document_body).map(|_| path.clone())
+                                } else {
+                                    workspace::create_document(&self.document_name, &self.document_body)
+                                };
+                                match result {
+                                    Ok(path) => {
+                                        self.workspace_status = format!("Saved {}.", path.file_name().unwrap_or_default().to_string_lossy());
+                                        self.editor_path = Some(path);
+                                        self.files = workspace::files_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                                    }
+                                    Err(e) => self.workspace_status = format!("Could not save document: {e:#}"),
+                                }
+                            }
+                            if ui.button("Close editor").clicked() {
+                                self.editor_path = None;
+                                self.document_name.clear();
+                                self.document_body.clear();
+                            }
+                        });
+                    }
+                    ui.separator();
+                    if self.files.is_empty() {
+                        self.files = workspace::files_dir().and_then(|dir| workspace::list_files(&dir)).unwrap_or_default();
+                    }
+                    ui.heading(format!("Your files ({})", self.files.len()));
+                    for path in self.files.clone() {
+                        ui.horizontal(|ui| {
+                            let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                            ui.label(&name);
+                            if path.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("txt")).unwrap_or(false) && ui.button("Edit").clicked() {
+                                match workspace::read_document(&path) {
+                                    Ok(body) => { self.document_name = path.file_stem().unwrap_or_default().to_string_lossy().to_string(); self.document_body = body; self.editor_path = Some(path.clone()); }
+                                    Err(e) => self.workspace_status = format!("Could not open document: {e:#}"),
+                                }
+                            } else if ui.button("Open").clicked() {
+                                if let Err(e) = workspace::open_file(&path) { self.workspace_status = format!("Could not open file: {e:#}"); }
+                            }
+                            if ui.button("Delete").clicked() {
+                                match workspace::files_dir().and_then(|dir| workspace::delete_file(&path, &dir)) {
+                                    Ok(()) => self.files.retain(|p| p != &path),
+                                    Err(e) => self.workspace_status = format!("Delete failed: {e:#}"),
+                                }
+                            }
+                        });
+                    }
+                    if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
+                    ui.weak("Files are stored locally under your Honeycomb user data folder. They are not yet automatically included in peer backups.");
                 }
                 "Applications" => {
                     ui.heading("Applications");
