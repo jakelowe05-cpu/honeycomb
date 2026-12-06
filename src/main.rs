@@ -46,6 +46,7 @@ struct HoneycombApp {
     editor_path: Option<PathBuf>,
     rename_path: Option<PathBuf>,
     rename_name: String,
+    app_search: String,
 }
 
 impl eframe::App for HoneycombApp {
@@ -84,20 +85,59 @@ impl eframe::App for HoneycombApp {
             }
         }
 
-        egui::TopBottomPanel::top("header").show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading(egui::RichText::new("honeycomb").size(24.0).strong().color(egui::Color32::from_rgb(47, 83, 62)));
-                ui.separator();
-                if self.current_page != "Home" && ui.button("⌂  Home").clicked() {
-                    self.current_page = "Home".into();
-                }
+        // Modern, calm visual system: warm canvas, deep-green navigation,
+        // generous spacing, and restrained accent colors.
+        let mut style = (*ctx.style()).clone();
+        style.spacing.item_spacing = egui::vec2(12.0, 10.0);
+        style.spacing.button_padding = egui::vec2(14.0, 9.0);
+        style.visuals = egui::Visuals::light();
+        style.visuals.panel_fill = egui::Color32::from_rgb(247, 247, 242);
+        style.visuals.window_fill = egui::Color32::from_rgb(255, 255, 251);
+        style.visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(235, 239, 231);
+        style.visuals.widgets.inactive.fg_stroke.color = egui::Color32::from_rgb(44, 62, 49);
+        style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(218, 231, 216);
+        style.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(197, 218, 195);
+        style.visuals.selection.bg_fill = egui::Color32::from_rgb(91, 133, 91);
+        style.visuals.override_text_color = Some(egui::Color32::from_rgb(42, 53, 44));
+        ctx.set_style(style);
+
+        egui::TopBottomPanel::top("header").exact_height(66.0).show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.add_space(8.0);
+                ui.heading(egui::RichText::new("honeycomb").size(27.0).strong().color(egui::Color32::from_rgb(42, 83, 57)));
+                ui.label(egui::RichText::new("YOUR DIGITAL HOME").small().strong().color(egui::Color32::from_rgb(126, 139, 125)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("⚙  Settings").clicked() { self.current_page = "Settings".into(); }
-                    ui.label(egui::RichText::new("YOUR DIGITAL HOME").small().strong().color(egui::Color32::from_rgb(100, 119, 103)));
+                    if ui.button("Settings").clicked() { self.current_page = "Settings".into(); }
+                    ui.label(egui::RichText::new("PRIVATE SPACE").small().strong().color(egui::Color32::from_rgb(90, 119, 92)));
                 });
             });
         });
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::SidePanel::left("navigation").resizable(false).exact_width(206.0).frame(
+            egui::Frame::none().fill(egui::Color32::from_rgb(34, 61, 45)).inner_margin(egui::Margin::symmetric(14.0, 18.0))
+        ).show(ctx, |ui| {
+            ui.label(egui::RichText::new("YOUR SPACE").small().strong().color(egui::Color32::from_rgb(174, 197, 174)));
+            ui.add_space(12.0);
+            for (label, page) in [
+                ("⌂  Home", "Home"), ("◈  My Space", "My Space"),
+                ("▤  My Files", "Files"), ("♫  My Media", "Media"),
+                ("♡  My People", "People"), ("✧  Protection", "Backup"),
+                ("⬡  My Network", "My Network"), ("✿  My World", "Applications")
+            ] {
+                let selected = self.current_page == page;
+                let fill = if selected { egui::Color32::from_rgb(72, 108, 78) } else { egui::Color32::TRANSPARENT };
+                let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_rgb(220, 231, 218) };
+                let button = egui::Button::new(egui::RichText::new(label).size(15.0).color(color))
+                    .fill(fill).stroke(egui::Stroke::NONE).rounding(egui::Rounding::same(9.0));
+                if ui.add_sized([ui.available_width(), 42.0], button).clicked() {
+                    self.current_page = page.into();
+                }
+            }
+            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                ui.separator();
+                ui.label(egui::RichText::new("YOUR DATA. YOUR DEVICES. YOUR PEOPLE.").small().color(egui::Color32::from_rgb(174, 197, 174)));
+            });
+        });
+        egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(28.0, 24.0))).show(ctx, |ui| {
             let current_page = self.current_page.clone();
             match current_page.as_str() {
                 "Home" => {
@@ -501,9 +541,62 @@ impl eframe::App for HoneycombApp {
                     ui.weak("Files are stored locally in your Honeycomb Space. They are included when you back up the default Honeycomb Space folder; peer replication is not yet automatic.");
                 }
                 "Applications" => {
-                    ui.heading("Applications");
-                    ui.label("A modular area for optional freeware applications and integrations.");
-                    ui.weak("The add-on system is not implemented yet.");
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new("HONEYCOMB MARKETPLACE").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
+                    ui.heading(egui::RichText::new("My World").size(32.0).strong());
+                    ui.label("A home for useful freeware, creative tools, and optional integrations.");
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.label("Find an app");
+                        ui.add(egui::TextEdit::singleline(&mut self.app_search).hint_text("Search apps and tools…").desired_width(260.0));
+                    });
+                    ui.add_space(12.0);
+                    ui.label(egui::RichText::new("START WITH THESE FREE TOOLS").small().strong().color(egui::Color32::from_rgb(104, 124, 105)));
+                    let apps = [
+                        ("LibreOffice", "Documents, spreadsheets and presentations", "Office", "https://www.libreoffice.org/download/download-libreoffice/"),
+                        ("VLC", "Play almost any local audio or video format", "Media", "https://www.videolan.org/vlc/"),
+                        ("GIMP", "Powerful photo and image editing", "Creative", "https://www.gimp.org/downloads/"),
+                        ("Krita", "Digital painting and illustration", "Creative", "https://krita.org/en/download/"),
+                        ("Audacity", "Record and edit audio", "Media", "https://www.audacityteam.org/download/"),
+                        ("7-Zip", "Open and create compressed archives", "Utilities", "https://www.7-zip.org/"),
+                        ("Blender", "3D creation, animation and rendering", "Creative", "https://www.blender.org/download/"),
+                        ("OBS Studio", "Record your screen and create video", "Media", "https://obsproject.com/download"),
+                    ];
+                    let query = self.app_search.to_lowercase();
+                    let mut shown = 0;
+                    egui::Grid::new("freeware_catalog").num_columns(2).spacing([14.0, 14.0]).show(ui, |ui| {
+                        for (name, description, category, url) in apps {
+                            if !query.is_empty() && !format!("{name} {description} {category}").to_lowercase().contains(&query) { continue; }
+                            egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
+                                .rounding(egui::Rounding::same(13.0))
+                                .inner_margin(egui::Margin::same(15.0)).show(ui, |ui| {
+                                    ui.set_min_width(245.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
+                                        ui.vertical(|ui| {
+                                            ui.heading(name);
+                                            ui.label(egui::RichText::new(category).small().color(egui::Color32::from_rgb(105, 132, 105)));
+                                        });
+                                    });
+                                    ui.label(description);
+                                    ui.add_space(6.0);
+                                    if ui.button("Visit official download page  ↗").clicked() {
+                                        if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
+                                    }
+                                });
+                            shown += 1;
+                            if shown % 2 == 0 { ui.end_row(); }
+                        }
+                    });
+                    if shown == 0 { ui.label("No freeware apps match that search."); }
+                    ui.add_space(12.0);
+                    egui::Frame::none().fill(egui::Color32::from_rgb(234, 240, 231))
+                        .rounding(egui::Rounding::same(11.0)).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+                            ui.label(egui::RichText::new("A growing, open catalogue").strong());
+                            ui.label("These links open each developer's official download page. Honeycomb does not silently install software. A managed add-on installer, compatibility checks, in-app launching, and community catalogue are future work.");
+                        });
+                    if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                 }
                 "Settings" => {
                     ui.heading("Settings");
