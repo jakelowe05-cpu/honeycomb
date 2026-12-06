@@ -108,28 +108,11 @@ impl eframe::App for HoneycombApp {
                 ui.label(egui::RichText::new("YOUR DIGITAL HOME").small().strong().color(egui::Color32::from_rgb(126, 139, 125)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Settings").clicked() { self.current_page = "Settings".into(); }
+                    if self.current_page != "Home" && ui.button("← Home").clicked() {
+                        self.current_page = "Home".into();
+                    }
                     ui.label(egui::RichText::new("PRIVATE SPACE").small().strong().color(egui::Color32::from_rgb(90, 119, 92)));
                 });
-            });
-        });
-        egui::TopBottomPanel::top("navigation").exact_height(58.0).frame(
-            egui::Frame::none().fill(egui::Color32::from_rgb(34, 61, 45)).inner_margin(egui::Margin::symmetric(18.0, 8.0))
-        ).show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                for (label, page) in [
-                    ("Home", "Home"), ("My Space", "My Space"), ("My Files", "Files"),
-                    ("My Media", "Media"), ("My People", "People"), ("Protection", "Backup"),
-                    ("My Network", "My Network"), ("My World", "Applications")
-                ] {
-                    let selected = self.current_page == page;
-                    let fill = if selected { egui::Color32::from_rgb(83, 125, 87) } else { egui::Color32::TRANSPARENT };
-                    let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_rgb(225, 235, 222) };
-                    let button = egui::Button::new(egui::RichText::new(label).size(14.0).color(color))
-                        .fill(fill).stroke(egui::Stroke::NONE).rounding(egui::Rounding::same(9.0));
-                    if ui.add_sized([ui.available_width().min(112.0).max(82.0), 38.0], button).clicked() {
-                        self.current_page = page.into();
-                    }
-                }
             });
         });
         egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(28.0, 24.0))).show(ctx, |ui| {
@@ -152,9 +135,9 @@ impl eframe::App for HoneycombApp {
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
                     ];
                     let gap = 14.0;
-                    let tile_width = ((ui.available_width() - gap * 2.0) / 3.0).max(150.0);
+                    let tile_width = ((ui.available_width() - gap) / 2.0).clamp(150.0, 360.0);
                     egui::Grid::new("honeycomb_home_tiles")
-                        .num_columns(3)
+                        .num_columns(2)
                         .spacing([gap, gap])
                         .show(ui, |ui| {
                             for (index, (symbol, title, description, fill, destination)) in tiles.iter().enumerate() {
@@ -168,7 +151,7 @@ impl eframe::App for HoneycombApp {
                                         .rounding(egui::Rounding::same(16.0))
                                 );
                                 if response.clicked() { self.current_page = (*destination).into(); }
-                                if index % 3 == 2 { ui.end_row(); }
+                                if index % 2 == 1 { ui.end_row(); }
                             }
                         });
                     ui.add_space(18.0);
@@ -428,8 +411,9 @@ impl eframe::App for HoneycombApp {
                     ui.weak("Playback opens supported media in your computer's default player. Built-in playback, photo organization, and device-to-device media sync are not included yet.");
                 }
                 "People" | "Connections" => {
-                    ui.heading("My Profile");
-                    ui.label("Your local Honeycomb identity. This profile is stored on this device.");
+                    ui.heading("My People");
+                    ui.label("Your Honeycomb profile lives here. Edit the name and details people will see when connection and sharing features are available.");
+                    ui.weak("This page currently saves a profile on this device. It does not yet find friends, send invitations, or create conversations.");
                     ui.add_space(8.0);
                     ui.label("Display name");
                     ui.text_edit_singleline(&mut self.profile.display_name);
@@ -445,7 +429,7 @@ impl eframe::App for HoneycombApp {
                     }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                     ui.separator();
-                    ui.weak("This is a working local profile. Friend discovery, shared posts, comments, groups, and messaging are not implemented yet.");
+                    ui.weak("Friend discovery, invitations, shared posts, groups, and messaging are not active in this preview.");
                 }
                 "Files" => {
                     ui.heading("My Files");
@@ -579,8 +563,9 @@ impl eframe::App for HoneycombApp {
                                     // Keep each catalogue card bounded. Without a maximum width,
                                     // the action buttons inherit the full page width, causing the
                                     // two-column grid to expand far beyond the visible window.
-                                    ui.set_min_width(245.0);
-                                    ui.set_max_width(295.0);
+                                    ui.set_min_width(300.0);
+                                    ui.set_max_width(330.0);
+                                    ui.set_width(330.0);
                                     ui.horizontal(|ui| {
                                         ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
                                         ui.vertical(|ui| {
@@ -591,14 +576,15 @@ impl eframe::App for HoneycombApp {
                                     ui.label(description);
                                     ui.add_space(6.0);
                                     ui.horizontal(|ui| {
-                                        let button_width = ((ui.available_width() - 8.0) / 2.0).clamp(96.0, 128.0);
-                                        if cfg!(target_os = "windows") && ui.add_sized([button_width, 34.0], egui::Button::new("Install with winget")).clicked() {
+                                        let install_width = 148.0;
+                                        let website_width = 148.0;
+                                        if cfg!(target_os = "windows") && ui.add_sized([install_width, 38.0], egui::Button::new("Install with winget")).clicked() {
                                             self.workspace_status = match workspace::install_freeware_app(package_id) {
                                                 Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
                                                 Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
                                             };
                                         }
-                                        if ui.add_sized([button_width, 34.0], egui::Button::new("Official website ↗")).clicked() {
+                                        if ui.add_sized([website_width, 38.0], egui::Button::new("Official website ↗")).clicked() {
                                             if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
                                         }
                                     });
