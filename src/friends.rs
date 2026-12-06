@@ -38,13 +38,20 @@ pub fn list() -> Result<Vec<BackupAgreement>> {
     serde_json::from_slice(&fs::read(path)?).context("Friend agreements file is damaged")
 }
 
-pub fn add(friend_name: &str, device_id: &str, friend_stores_gb: u64, we_store_gb: u64, scope: Vec<String>) -> Result<BackupAgreement> {
-    let name = friend_name.trim();
-    let device = device_id.trim();
+fn validate_terms(name: &str, device: &str, friend_stores_gb: u64, we_store_gb: u64, scope: &[String]) -> Result<()> {
     if name.is_empty() { anyhow::bail!("Enter your friend's name."); }
     if device.is_empty() { anyhow::bail!("Enter the friend's Honeycomb device ID."); }
     if friend_stores_gb == 0 && we_store_gb == 0 { anyhow::bail!("Agree on at least one non-zero storage contribution."); }
-    if scope.is_empty() { anyhow::bail!("Choose at least one folder or data category to protect."); }
+    if scope.is_empty() || scope.iter().any(|item| item.trim().is_empty()) {
+        anyhow::bail!("Choose at least one valid folder or data category to protect.");
+    }
+    Ok(())
+}
+
+pub fn add(friend_name: &str, device_id: &str, friend_stores_gb: u64, we_store_gb: u64, scope: Vec<String>) -> Result<BackupAgreement> {
+    let name = friend_name.trim();
+    let device = device_id.trim();
+    validate_terms(name, device, friend_stores_gb, we_store_gb, &scope)?;
     let mut agreements = list()?;
     if agreements.iter().any(|a| a.friend_device_id == device) {
         anyhow::bail!("An agreement for this device already exists. Edit that agreement instead.");
@@ -93,11 +100,9 @@ mod tests {
     }
 
     #[test]
-    fn agreement_requires_a_data_scope_and_some_contribution() {
-        // Validation rules are intentionally strict: no empty scope and no
-        // zero-for-zero agreement can ever be created.
-        let empty_scope: Vec<String> = Vec::new();
-        assert!(empty_scope.is_empty());
-        assert_eq!(0u64 + 0u64, 0);
+    fn rejects_empty_scope_and_zero_for_zero() {
+        assert!(validate_terms("Friend", "device", 10, 0, &[]).is_err());
+        assert!(validate_terms("Friend", "device", 0, 0, &["Photos".into()]).is_err());
+        assert!(validate_terms("Friend", "device", 100, 25, &["Photos".into()]).is_ok());
     }
 }
