@@ -2,27 +2,45 @@
 
 **Your data. Your devices. Your people.**
 
-Honeycomb is intended to become free, open-source, local-first software for encrypted backup, synchronization, and sharing across a person's own devices and trusted peers.
+Honeycomb is free, open-source software in development for a personal digital space built around local ownership, trusted devices, and privacy.
 
-## Prototype 0.3
+## Current development build
 
-This Windows desktop prototype provides:
-- Local file encryption and restoration using Argon2id and XChaCha20-Poly1305.
-- Direct one-file transfer of an already-encrypted `.hny` file between computers on a local network.
-- The transfer sends ciphertext only; the sender's passphrase is not transmitted.
-- The receiver chooses the destination path, and existing files are never overwritten.
-- Automated tests for local encryption, wrong-passphrase rejection, and encrypted-container validation.
+This branch adds a first usable personal-workspace layer.
 
-## First LAN transfer test
+### Windows desktop
+- Create and save a local profile (display name, about, optional location).
+- Import files into the Honeycomb Files area.
+- Create and edit plain-text documents.
+- Open imported files with the computer's default application.
+- Import photos, audio, and video into My Media and open them with the computer's default player.
+- Existing encrypted local snapshot and restore features remain available.
 
-1. Run Honeycomb on both Windows computers connected to the same private network.
-2. On the receiving computer, choose a destination filename under **Save received file as**, leave **Listen on** as `0.0.0.0:45820`, then click **WAIT FOR ONE FILE**.
-3. If Windows Firewall asks, allow Honeycomb on the **Private network only**.
-4. Find the receiving computer's local IPv4 address (for example, `192.168.1.25`). On the sending computer, choose the `.hny` file, enter that address followed by `:45820` (for example, `192.168.1.25:45820`), then click **SEND ENCRYPTED FILE**.
-5. The received `.hny` file can be restored on the receiving computer using the same passphrase used to encrypt it.
+The desktop workspace is stored under `%APPDATA%\Honeycomb\Space\` on Windows (or the user's home directory on other desktop platforms).
 
-This is a one-shot transfer, not automatic backup or device pairing. The receiver accepts one incoming connection. The listener is not authenticated, so use this only on a trusted private LAN and stop listening after the transfer. Do not expose the port to the public internet.
+### Android
+- Create and save a local profile.
+- Create and edit plain-text documents.
+- Import and remove files in My Files.
+- Add image, audio, and video items to My Media and open them with compatible apps on the device.
+- Capture a full-resolution photo through the Android camera app; the captured photo is added to My Media and saved under Pictures/Honeycomb.
 
-## Important limitations
+Android media selection keeps a local content-URI reference and its granted read permission; it does not copy every selected media item into Honeycomb's private storage.
 
-This is an early prototype, not a complete backup system. It has no automatic folder backup, version history, persistent device pairing, multi-peer replication, or internet-wide NAT traversal yet. Files are read into memory and the local encryption limit is 512 MiB. The transfer is not independently security-audited. Keep separate backups of important data and do not use Honeycomb as your only copy.
+## Still not implemented
+
+This is not yet the complete Honeycomb vision. In particular:
+- No public/discoverable profile, friend discovery, social feed, posts, comments, groups, or messaging.
+- No built-in photo/audio/video player or editor; supported items open in compatible system apps.
+- The Windows personal workspace is not yet automatically included in backup snapshots.
+- Android folder selection is only a saved folder permission. Android encrypted backup, scheduling, restore, device pairing, and peer replication are not implemented.
+- Windows peer backup is still experimental and does not provide automatic multi-peer replication, internet discovery, or verified three-copy protection.
+- No independent security audit has been performed.
+
+Do not rely on this development build as your only backup. Keep independent copies of important data.
+
+## Build
+
+Windows builds run in GitHub Actions on `windows-latest`; no local Rust installation is required. Android APK builds run in GitHub Actions on Ubuntu with Java 17 and the Android SDK.
+
+Repository: https://github.com/jakelowe05-cpu/honeycomb
