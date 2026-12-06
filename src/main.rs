@@ -576,7 +576,11 @@ impl eframe::App for HoneycombApp {
                                 .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
                                 .rounding(egui::Rounding::same(13.0))
                                 .inner_margin(egui::Margin::same(15.0)).show(ui, |ui| {
+                                    // Keep each catalogue card bounded. Without a maximum width,
+                                    // the action buttons inherit the full page width, causing the
+                                    // two-column grid to expand far beyond the visible window.
                                     ui.set_min_width(245.0);
+                                    ui.set_max_width(295.0);
                                     ui.horizontal(|ui| {
                                         ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(82, 133, 88)));
                                         ui.vertical(|ui| {
@@ -587,7 +591,7 @@ impl eframe::App for HoneycombApp {
                                     ui.label(description);
                                     ui.add_space(6.0);
                                     ui.horizontal(|ui| {
-                                        let button_width = ((ui.available_width() - 8.0) / 2.0).max(96.0);
+                                        let button_width = ((ui.available_width() - 8.0) / 2.0).clamp(96.0, 128.0);
                                         if cfg!(target_os = "windows") && ui.add_sized([button_width, 34.0], egui::Button::new("Install with winget")).clicked() {
                                             self.workspace_status = match workspace::install_freeware_app(package_id) {
                                                 Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
