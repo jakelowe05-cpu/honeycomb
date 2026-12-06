@@ -476,6 +476,38 @@ impl eframe::App for HoneycombApp {
                     }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                     ui.separator();
+                    ui.heading("Exchange signed proposals");
+                    ui.label("Both computers must already be paired in My Network. Export a signed proposal, send the file to your friend, and have them import it here.");
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Export latest signed proposal…").clicked() {
+                            if self.backup_passphrase.len() < 12 {
+                                self.workspace_status = "Enter this device's identity passphrase in the backup passphrase field before exporting.".into();
+                            } else if let Some(agreement) = self.friend_agreements.last() {
+                                if let Some(path) = rfd::FileDialog::new().set_file_name("honeycomb-proposal.json").save_file() {
+                                    match friends::export_proposal(&agreement.id, &self.backup_passphrase, &path) {
+                                        Ok(()) => self.workspace_status = format!("Signed proposal exported to {}. Send this file to the paired friend.", path.display()),
+                                        Err(e) => self.workspace_status = format!("Could not export signed proposal: {e:#}"),
+                                    }
+                                }
+                                self.backup_passphrase.zeroize();
+                            } else {
+                                self.workspace_status = "Create a proposal first.".into();
+                            }
+                        }
+                        if ui.button("Import friend's signed proposal…").clicked() {
+                            if let Some(path) = rfd::FileDialog::new().add_filter("Honeycomb proposal", &["json"]).pick_file() {
+                                match friends::import_proposal(&path) {
+                                    Ok(agreement) => {
+                                        self.workspace_status = format!("Authenticated proposal from {} imported. Review its terms; it is not yet accepted or active.", agreement.friend_name);
+                                        self.friend_agreements = friends::list().unwrap_or_default();
+                                    }
+                                    Err(e) => self.workspace_status = format!("Proposal import rejected: {e:#}"),
+                                }
+                            }
+                        }
+                    });
+                    if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
+                    ui.separator();
                     ui.horizontal_wrapped(|ui| {
                         ui.heading("Your backup agreements");
                         if ui.button("Refresh").clicked() {
@@ -501,7 +533,7 @@ impl eframe::App for HoneycombApp {
                             ui.add_space(6.0);
                         }
                     }
-                    ui.weak("These proposals are saved locally only. Remote invitations, authenticated mutual acceptance, automatic quota reservation, and scheduled friend-to-friend replication still need implementation; a proposal does not start transferring data.");
+                    ui.weak("Signed proposal exchange is a manual file handoff and requires prior device pairing. Import authenticates the sender and rejects altered or misdirected terms. Mutual acceptance, actual disk reservation, scheduled encrypted replication, retry, and restore from a peer are not implemented yet; importing a proposal does not start backup.");
                 }
                 "Files" => {
                     ui.heading("My Files");
