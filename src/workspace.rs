@@ -30,8 +30,24 @@ pub fn save_profile(profile: &Profile) -> Result<()> {
     let path = root()?.join("profile.json");
     let temp = path.with_extension("json.tmp");
     fs::write(&temp, serde_json::to_vec_pretty(profile)?)?;
-    if path.exists() { fs::remove_file(&path)?; }
-    fs::rename(temp, path)?;
+
+    // Windows cannot rename a new file over an existing destination. Keep a
+    // rollback copy so a failed replacement never destroys the saved profile.
+    if path.exists() {
+        let backup = path.with_extension("json.bak");
+        if backup.exists() { fs::remove_file(&backup)?; }
+        fs::rename(&path, &backup).context("Could not stage the previous profile safely")?;
+        match fs::rename(&temp, &path) {
+            Ok(()) => { fs::remove_file(backup)?; }
+            Err(error) => {
+                let _ = fs::rename(&backup, &path);
+                let _ = fs::remove_file(&temp);
+                return Err(error).context("Could not replace the profile; the previous copy was restored when possible");
+            }
+        }
+    } else {
+        fs::rename(&temp, &path).context("Could not save the profile")?;
+    }
     Ok(())
 }
 
