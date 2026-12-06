@@ -1,4 +1,5 @@
 mod backup;
+mod friends;
 mod identity;
 mod pairing;
 mod peer;
@@ -47,6 +48,12 @@ struct HoneycombApp {
     rename_path: Option<PathBuf>,
     rename_name: String,
     app_search: String,
+    friend_name: String,
+    friend_device_id: String,
+    friend_stores_gb: String,
+    we_store_gb: String,
+    friend_scope: String,
+    friend_agreements: Vec<friends::BackupAgreement>,
 }
 
 impl eframe::App for HoneycombApp {
@@ -416,13 +423,12 @@ impl eframe::App for HoneycombApp {
                 }
                 "People" | "Connections" => {
                     ui.heading("My People");
-                    ui.label("Your Honeycomb profile lives here. Edit the name and details people will see when connection and sharing features are available.");
-                    ui.weak("This page currently saves a profile on this device. It does not yet find friends, send invitations, or create conversations.");
+                    ui.label("Your profile and trusted backup partnerships.");
                     ui.add_space(8.0);
                     ui.label("Display name");
                     ui.text_edit_singleline(&mut self.profile.display_name);
                     ui.label("About me");
-                    ui.add(egui::TextEdit::multiline(&mut self.profile.about).desired_rows(4).desired_width(f32::INFINITY));
+                    ui.add(egui::TextEdit::multiline(&mut self.profile.about).desired_rows(3).desired_width(f32::INFINITY));
                     ui.label("Location (optional)");
                     ui.text_edit_singleline(&mut self.profile.location);
                     if ui.button("Save profile").clicked() {
@@ -431,9 +437,55 @@ impl eframe::App for HoneycombApp {
                             Err(e) => self.workspace_status = format!("Could not save profile: {e:#}"),
                         }
                     }
+                    ui.separator();
+                    ui.heading("Friend backup portal");
+                    ui.label("Create a specific storage agreement with a friend. The two directions are negotiated independently; equal amounts are never assumed.");
+                    ui.label("Friend's name");
+                    ui.text_edit_singleline(&mut self.friend_name);
+                    ui.label("Friend's Honeycomb device ID");
+                    ui.text_edit_singleline(&mut self.friend_device_id);
+                    ui.label("Storage they reserve for your backups (GB)");
+                    ui.text_edit_singleline(&mut self.friend_stores_gb);
+                    ui.label("Storage you reserve for their backups (GB)");
+                    ui.text_edit_singleline(&mut self.we_store_gb);
+                    ui.label("Folders or data covered (comma separated)");
+                    ui.text_edit_singleline(&mut self.friend_scope);
+                    if ui.button("Create agreement proposal").clicked() {
+                        let their_space = self.friend_stores_gb.trim().parse::<u64>();
+                        let our_space = self.we_store_gb.trim().parse::<u64>();
+                        let scope: Vec<String> = self.friend_scope.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+                        match (their_space, our_space) {
+                            (Ok(their), Ok(ours)) => match friends::add(&self.friend_name, &self.friend_device_id, their, ours, scope) {
+                                Ok(_) => {
+                                    self.workspace_status = "Agreement proposal saved on this device. It is not active until your friend reviews and confirms the same terms.".into();
+                                    self.friend_name.clear(); self.friend_device_id.clear(); self.friend_stores_gb.clear(); self.we_store_gb.clear(); self.friend_scope.clear();
+                                    self.friend_agreements = friends::list().unwrap_or_default();
+                                }
+                                Err(e) => self.workspace_status = format!("Could not create proposal: {e:#}"),
+                            },
+                            _ => self.workspace_status = "Enter whole-number GB amounts in both storage fields.".into(),
+                        }
+                    }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                     ui.separator();
-                    ui.weak("Friend discovery, invitations, shared posts, groups, and messaging are not active in this preview.");
+                    ui.heading("Your backup agreements");
+                    if self.friend_agreements.is_empty() {
+                        ui.weak("No friend agreements yet. Add a friend above to propose specific storage terms.");
+                    } else {
+                        for agreement in &self.friend_agreements {
+                            egui::Frame::group(ui.style()).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.heading(&agreement.friend_name);
+                                ui.label(format!("Device: {}", agreement.friend_device_id));
+                                ui.label(format!("They reserve for you: {} GB", agreement.friend_stores_gb));
+                                ui.label(format!("You reserve for them: {} GB", agreement.we_store_gb));
+                                ui.label(format!("Protected data: {}", agreement.data_scope.join(", ")));
+                                ui.label(egui::RichText::new(&agreement.status).strong().color(egui::Color32::from_rgb(153, 105, 45)));
+                            });
+                            ui.add_space(6.0);
+                        }
+                    }
+                    ui.weak("These proposals are saved locally only. Remote invitations, authenticated mutual acceptance, automatic quota reservation, and scheduled friend-to-friend replication still need implementation; a proposal does not start transferring data.");
                 }
                 "Files" => {
                     ui.heading("My Files");
