@@ -112,29 +112,24 @@ impl eframe::App for HoneycombApp {
                 });
             });
         });
-        egui::SidePanel::left("navigation").resizable(false).exact_width(206.0).frame(
-            egui::Frame::none().fill(egui::Color32::from_rgb(34, 61, 45)).inner_margin(egui::Margin::symmetric(14.0, 18.0))
+        egui::TopBottomPanel::top("navigation").exact_height(58.0).frame(
+            egui::Frame::none().fill(egui::Color32::from_rgb(34, 61, 45)).inner_margin(egui::Margin::symmetric(18.0, 8.0))
         ).show(ctx, |ui| {
-            ui.label(egui::RichText::new("YOUR SPACE").small().strong().color(egui::Color32::from_rgb(174, 197, 174)));
-            ui.add_space(12.0);
-            for (label, page) in [
-                ("⌂  Home", "Home"), ("◈  My Space", "My Space"),
-                ("▤  My Files", "Files"), ("♫  My Media", "Media"),
-                ("♡  My People", "People"), ("✧  Protection", "Backup"),
-                ("⬡  My Network", "My Network"), ("✿  My World", "Applications")
-            ] {
-                let selected = self.current_page == page;
-                let fill = if selected { egui::Color32::from_rgb(72, 108, 78) } else { egui::Color32::TRANSPARENT };
-                let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_rgb(220, 231, 218) };
-                let button = egui::Button::new(egui::RichText::new(label).size(15.0).color(color))
-                    .fill(fill).stroke(egui::Stroke::NONE).rounding(egui::Rounding::same(9.0));
-                if ui.add_sized([ui.available_width(), 42.0], button).clicked() {
-                    self.current_page = page.into();
+            ui.horizontal_wrapped(|ui| {
+                for (label, page) in [
+                    ("Home", "Home"), ("My Space", "My Space"), ("My Files", "Files"),
+                    ("My Media", "Media"), ("My People", "People"), ("Protection", "Backup"),
+                    ("My Network", "My Network"), ("My World", "Applications")
+                ] {
+                    let selected = self.current_page == page;
+                    let fill = if selected { egui::Color32::from_rgb(83, 125, 87) } else { egui::Color32::TRANSPARENT };
+                    let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_rgb(225, 235, 222) };
+                    let button = egui::Button::new(egui::RichText::new(label).size(14.0).color(color))
+                        .fill(fill).stroke(egui::Stroke::NONE).rounding(egui::Rounding::same(9.0));
+                    if ui.add_sized([ui.available_width().min(112.0).max(82.0), 38.0], button).clicked() {
+                        self.current_page = page.into();
+                    }
                 }
-            }
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                ui.separator();
-                ui.label(egui::RichText::new("YOUR DATA. YOUR DEVICES. YOUR PEOPLE.").small().color(egui::Color32::from_rgb(174, 197, 174)));
             });
         });
         egui::CentralPanel::default().frame(egui::Frame::none().fill(egui::Color32::from_rgb(247, 247, 242)).inner_margin(egui::Margin::symmetric(28.0, 24.0))).show(ctx, |ui| {
@@ -591,14 +586,15 @@ impl eframe::App for HoneycombApp {
                                     });
                                     ui.label(description);
                                     ui.add_space(6.0);
-                                    ui.horizontal_wrapped(|ui| {
-                                        if cfg!(target_os = "windows") && ui.button("Install with winget").clicked() {
+                                    ui.horizontal(|ui| {
+                                        let button_width = ((ui.available_width() - 8.0) / 2.0).max(96.0);
+                                        if cfg!(target_os = "windows") && ui.add_sized([button_width, 34.0], egui::Button::new("Install with winget")).clicked() {
                                             self.workspace_status = match workspace::install_freeware_app(package_id) {
                                                 Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
                                                 Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
                                             };
                                         }
-                                        if ui.button("Official website  ↗").clicked() {
+                                        if ui.add_sized([button_width, 34.0], egui::Button::new("Official website ↗")).clicked() {
                                             if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
                                         }
                                     });
