@@ -352,8 +352,10 @@ class MainActivity : Activity() {
                 4103 -> {
                     val uri = data?.data ?: return
                     runCatching {
-                        val name = (displayName(uri) ?: "Imported file").replace(Regex("[/\\\\\\\\]"), "_")
+                        val name = safeFileName(displayName(uri) ?: "Imported file")
+                            ?: throw IllegalArgumentException("The selected file has an invalid name.")
                         val target = File(filesRoot, name)
+                        require(target.canonicalFile.parentFile == filesRoot.canonicalFile) { "Invalid import destination." }
                         if (target.exists()) throw IllegalStateException("A file with that name already exists.")
                         contentResolver.openInputStream(uri).use { input ->
                             requireNotNull(input) { "Could not read the selected file." }
