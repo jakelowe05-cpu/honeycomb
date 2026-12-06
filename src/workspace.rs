@@ -82,8 +82,35 @@ pub fn save_document(path: &Path, body: &str) -> Result<()> {
     if path.parent() != Some(files_dir()?.as_path()) {
         anyhow::bail!("Only documents inside Honeycomb Files can be edited here.");
     }
-    fs::write(path, body)?;
-    Ok(())
+    if !path.is_file() {
+        anyhow::bail!("The document no longer exists.");
+    }
+    // Stage the previous version so a failed replacement never destroys it.
+    let file_name = path.file_name().context("Document has no file name")?.to_string_lossy();
+    let temp = path.with_file_name(format!(".{file_name}.{}.tmp", std::process::id()));
+    let backup = path.with_file_name(format!(".{file_name}.bak"));
+    fs::write(&temp, body).context("Could not write the temporary document")?;
+    if backup.exists() {
+        fs::remove_file(&backup).context("Could not clear an earlier document-save backup")?;
+    }
+    if let Err(error) = fs::rename(path, &backup) {
+        let _ = fs::remove_file(&temp);
+        return Err(error).context("Could not safely stage the previous document");
+    }
+    match fs::rename(&temp, path) {
+        Ok(()) => {
+            fs::remove_file(&backup).context("Document saved, but its recovery copy could not be removed")?;
+            Ok(())
+        }
+        Err(error) => {
+            let restored = fs::rename(&backup, path);
+            let _ = fs::remove_file(&temp);
+            if let Err(restore_error) = restored {
+                anyhow::bail!("Document replacement failed ({error}) and the previous version could not be restored ({restore_error}); recovery copy remains at {}", backup.display());
+            }
+            Err(error).context("Could not replace the document; the previous version was restored")
+        }
+    }
 }
 
 pub fn import_file(source: &Path, destination: &Path) -> Result<PathBuf> {
@@ -133,8 +160,16 @@ pub fn open_file(path: &Path) -> Result<()> {
 fn safe_name(name: &str) -> Result<String> {
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed.len() > 100
+        || trimmed.ends_with('.') || trimmed.ends_with(' ')
         || trimmed.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')) {
-        anyhow::bail!("Use a simple file name without path characters.");
+        anyhow::bail!("Use a simple file name without path characters or trailing dots/spaces.");
+    }
+    let stem = trimmed.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit() && stem.as_bytes()[3] != b'0');
+    if reserved {
+        anyhow::bail!("That name is reserved by Windows. Choose a different file name.");
     }
     Ok(trimmed.to_string())
 }
@@ -156,5 +191,10 @@ mod tests {
         assert!(safe_name("notes:secret.txt").is_err());
         assert!(safe_name("notes?.txt").is_err());
         assert!(safe_name("a valid name.txt").is_ok());
+        assert!(safe_name("CON").is_err());
+        assert!(safe_name("con.txt").is_err());
+        assert!(safe_name("LPT1.log").is_err());
+        assert!(safe_name("notes.").is_err());
+        assert!(safe_name("notes ").is_err());
     }
 }
