@@ -553,19 +553,19 @@ impl eframe::App for HoneycombApp {
                     ui.add_space(12.0);
                     ui.label(egui::RichText::new("START WITH THESE FREE TOOLS").small().strong().color(egui::Color32::from_rgb(104, 124, 105)));
                     let apps = [
-                        ("LibreOffice", "Documents, spreadsheets and presentations", "Office", "https://www.libreoffice.org/download/download-libreoffice/"),
-                        ("VLC", "Play almost any local audio or video format", "Media", "https://www.videolan.org/vlc/"),
-                        ("GIMP", "Powerful photo and image editing", "Creative", "https://www.gimp.org/downloads/"),
-                        ("Krita", "Digital painting and illustration", "Creative", "https://krita.org/en/download/"),
-                        ("Audacity", "Record and edit audio", "Media", "https://www.audacityteam.org/download/"),
-                        ("7-Zip", "Open and create compressed archives", "Utilities", "https://www.7-zip.org/"),
-                        ("Blender", "3D creation, animation and rendering", "Creative", "https://www.blender.org/download/"),
-                        ("OBS Studio", "Record your screen and create video", "Media", "https://obsproject.com/download"),
+                        ("LibreOffice", "Documents, spreadsheets and presentations", "Office", "TheDocumentFoundation.LibreOffice", "https://www.libreoffice.org/download/download-libreoffice/"),
+                        ("VLC", "Play almost any local audio or video format", "Media", "VideoLAN.VLC", "https://www.videolan.org/vlc/"),
+                        ("GIMP", "Powerful photo and image editing", "Creative", "GIMP.GIMP", "https://www.gimp.org/downloads/"),
+                        ("Krita", "Digital painting and illustration", "Creative", "KDE.Krita", "https://krita.org/en/download/"),
+                        ("Audacity", "Record and edit audio", "Media", "Audacity.Audacity", "https://www.audacityteam.org/download/"),
+                        ("7-Zip", "Open and create compressed archives", "Utilities", "7zip.7zip", "https://www.7-zip.org/"),
+                        ("Blender", "3D creation, animation and rendering", "Creative", "BlenderFoundation.Blender", "https://www.blender.org/download/"),
+                        ("OBS Studio", "Record your screen and create video", "Media", "OBSProject.OBSStudio", "https://obsproject.com/download"),
                     ];
                     let query = self.app_search.to_lowercase();
                     let mut shown = 0;
                     egui::Grid::new("freeware_catalog").num_columns(2).spacing([14.0, 14.0]).show(ui, |ui| {
-                        for (name, description, category, url) in apps {
+                        for (name, description, category, package_id, url) in apps {
                             if !query.is_empty() && !format!("{name} {description} {category}").to_lowercase().contains(&query) { continue; }
                             egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(255, 255, 251))
                                 .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
@@ -581,9 +581,17 @@ impl eframe::App for HoneycombApp {
                                     });
                                     ui.label(description);
                                     ui.add_space(6.0);
-                                    if ui.button("Visit official download page  ↗").clicked() {
-                                        if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
-                                    }
+                                    ui.horizontal_wrapped(|ui| {
+                                        if cfg!(target_os = "windows") && ui.button("Install with winget").clicked() {
+                                            self.workspace_status = match workspace::install_freeware_app(package_id) {
+                                                Ok(()) => format!("Started the {name} installer. Follow the Windows installer prompts to finish."),
+                                                Err(e) => format!("Could not start installation: {e:#}. Use the official website instead."),
+                                            };
+                                        }
+                                        if ui.button("Official website  ↗").clicked() {
+                                            if let Err(e) = workspace::open_url(url) { self.workspace_status = format!("Could not open download page: {e:#}"); }
+                                        }
+                                    });
                                 });
                             shown += 1;
                             if shown % 2 == 0 { ui.end_row(); }
