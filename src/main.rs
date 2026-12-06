@@ -191,7 +191,17 @@ impl eframe::App for HoneycombApp {
                             });
                         });
                     ui.add_space(10.0);
-                    ui.weak("Honeycomb is an early preview. Some destinations are still being built.");
+                    egui::Frame::none()
+                        .fill(egui::Color32::from_rgb(255, 255, 251))
+                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 231, 222)))
+                        .rounding(egui::Rounding::same(12.0))
+                        .inner_margin(egui::Margin::same(15.0))
+                        .show(ui, |ui| {
+                            ui.label(egui::RichText::new("WHAT IS WORKING").small().strong().color(egui::Color32::from_rgb(82, 119, 87)));
+                            ui.label("Create and manage local files, import media, edit your profile, and make encrypted local backup snapshots.");
+                            ui.add_space(4.0);
+                            ui.label(egui::RichText::new("Still in development: shared spaces, friend-to-friend backup automation, social features, and built-in media playback.").small().color(egui::Color32::from_rgb(112, 112, 102)));
+                        });
                 }
                 "My Space" => {
                     ui.add_space(12.0);
