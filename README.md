@@ -14,7 +14,7 @@ This branch adds a first usable personal-workspace layer.
 - Create and edit plain-text documents.
 - Open imported files with the computer's default application.
 - Import photos, audio, and video into My Media and open them with the computer's default player.
-- Existing encrypted local snapshot and restore features remain available.
+- Encrypted local snapshots and restore are available. The default backup source is the complete Honeycomb Space folder, including the local profile, Files, and Media. Choose a separate backup repository location (ideally another drive) to keep the backup independent of the workspace.
 
 The desktop workspace is stored under `%APPDATA%\Honeycomb\Space\` on Windows (or the user's home directory on other desktop platforms).
 
