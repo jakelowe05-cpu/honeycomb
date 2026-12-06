@@ -155,7 +155,7 @@ pub fn import_proposal(input: &Path) -> Result<BackupAgreement> {
     // recipient's perspective, not the sender's.
     let incoming = BackupAgreement {
         id: format!("incoming-{}", payload.agreement.id),
-        friend_name: payload.agreement.friend_name.clone(),
+        friend_name: format!("Paired device {}", &payload.sender_device_id[..8]),
         friend_device_id: payload.sender_device_id.clone(),
         friend_stores_gb: payload.agreement.we_store_gb,
         we_store_gb: payload.agreement.friend_stores_gb,
