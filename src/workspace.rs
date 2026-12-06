@@ -147,6 +147,22 @@ pub fn delete_file(path: &Path, expected_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn install_freeware_app(package_id: &str) -> Result<()> {
+    const ALLOWED: &[&str] = &[
+        "TheDocumentFoundation.LibreOffice", "VideoLAN.VLC", "GIMP.GIMP",
+        "KDE.Krita", "Audacity.Audacity", "7zip.7zip",
+        "BlenderFoundation.Blender", "OBSProject.OBSStudio",
+    ];
+    if !ALLOWED.contains(&package_id) {
+        anyhow::bail!("This application is not in the approved catalogue.");
+    }
+    Command::new("winget")
+        .args(["install", "--id", package_id, "--exact", "--source", "winget"])
+        .spawn()
+        .context("Windows Package Manager (winget) was not found. Install or update App Installer from Microsoft Store, then try again.")?;
+    Ok(())
+}
+
 pub fn open_url(url: &str) -> Result<()> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         anyhow::bail!("Only web links are allowed.");
