@@ -75,6 +75,14 @@ impl eframe::App for HoneycombApp {
                 Err(e) => { self.workspace_status = format!("Could not load profile: {e:#}"); self.profile_loaded = true; }
             }
         }
+        // Protect the complete Honeycomb personal workspace by default: profile,
+        // Files, and Media. The user can still choose another source folder.
+        if self.backup_source.is_empty() {
+            match workspace::root() {
+                Ok(path) => self.backup_source = path.to_string_lossy().to_string(),
+                Err(e) => self.backup_status = format!("Could not locate Honeycomb Space: {e:#}"),
+            }
+        }
 
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -178,7 +186,7 @@ impl eframe::App for HoneycombApp {
                 }
                 "Backup" => {
                     ui.heading("Backup");
-                    ui.label("Create encrypted local snapshots. This preview does not yet replicate backups to trusted peers.");
+                    ui.label("Protect your Honeycomb Space: profile, Files, and Media are selected by default. Snapshots are encrypted locally; automatic peer replication is not implemented yet.");
                     ui.add_space(8.0);
                     ui.group(|ui| {
                         ui.heading("Protect a folder");
@@ -490,7 +498,7 @@ impl eframe::App for HoneycombApp {
                         });
                     }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
-                    ui.weak("Files are stored locally under your Honeycomb user data folder. They are not yet automatically included in peer backups.");
+                    ui.weak("Files are stored locally in your Honeycomb Space. They are included when you back up the default Honeycomb Space folder; peer replication is not yet automatic.");
                 }
                 "Applications" => {
                     ui.heading("Applications");
