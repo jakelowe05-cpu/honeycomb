@@ -678,21 +678,15 @@ impl eframe::App for HoneycombApp {
                                     };
                                 }
                             }
-                            if ui.button("KJV (66 books)").clicked() {
-                                let _ = workspace::open_url("https://ebible.org/find/details.php?id=eng-kjv2006");
-                            }
-                            if ui.button("KJV + Apocrypha").clicked() {
-                                let _ = workspace::open_url("https://www.ebible.org/find/details.php?id=eng-kjv");
-                            }
-                            if ui.button("World English Bible").clicked() {
-                                let _ = workspace::open_url("https://www.ebible.org/find/details.php?id=engwebp");
+                            if ui.button("Get the complete King James Bible").clicked() {
+                                let _ = workspace::open_url("https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip");
                             }
                             if ui.button("Open 1 Enoch source").clicked() {
                                 let _ = workspace::open_url("https://www.gutenberg.org/ebooks/77935");
                             }
                         });
                         if !self.scripture_text_status.is_empty() { ui.label(&self.scripture_text_status); }
-                        ui.weak("Available Bible sources include the public-domain KJV (66 books), KJV with Apocrypha/Deuterocanon, and World English Bible (66 books). Download a plain-text chapter ZIP and import it here. For 1 Enoch, download the plain-text R. H. Charles 1917 edition from Project Gutenberg and import the .txt file.");
+                        ui.weak("This project currently uses the 66-book King James Version (1769 standardized text). Download the complete plain-text chapter ZIP with the button above, then import the ZIP here. Other translations and 1 Enoch are not part of this first Bible integration.");
                         ui.weak("1 Enoch is a separate Second Temple Jewish work, not part of the 66-book WEBP collection. Qumran preserves Aramaic fragments of several sections, not the complete book; the complete collection survives in Ge'ez.");
                         ui.horizontal_wrapped(|ui| {
                             if ui.button("Search imported texts").clicked() {
