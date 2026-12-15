@@ -34,10 +34,13 @@ The Windows desktop workspace now includes a **Scripture Library** tile with thr
 - **God's promises:** a small, curated starter set with Bible references, quoted KJV text, intended recipients, context, and a short explanation.
 - **Angel encounters:** selected biblical accounts with notes about what happens in each encounter.
 - **AI principles:** proposed interaction principles with supporting passages and an explanation of the analogy.
+- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The recommended starter source is the public-domain World English Bible (66-book edition); its chapter-text ZIP can be imported directly. 1 Enoch can be imported separately from the public-domain R. H. Charles 1917 translation available through Project Gutenberg. Texts stay on the device in the Honeycomb Space folder.
 
 This is a research prototype, not an AI chatbot. Search filters the local starter material; it does not generate answers. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
 
 The research methodology and safeguards are documented in [SCRIPTURE_RESEARCH_METHOD.md](docs/SCRIPTURE_RESEARCH_METHOD.md). The feature is currently on the `feature/scripture-library-foundation` branch and has not been merged into the main release.
+
+The 66-book WEBP edition is a convenient first base text, not a claim that every Christian tradition uses the same canon. Other legally reusable editions can be imported as separate source files. The application does not silently merge translations or treat 1 Enoch as part of the 66-book collection.
 
 ## Still not implemented
 
