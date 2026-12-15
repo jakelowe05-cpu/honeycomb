@@ -34,13 +34,13 @@ The Windows desktop workspace now includes a **Scripture Library** tile with thr
 - **God's promises:** a small, curated starter set with Bible references, quoted KJV text, intended recipients, context, and a short explanation.
 - **Angel encounters:** selected biblical accounts with notes about what happens in each encounter.
 - **AI principles:** proposed interaction principles with supporting passages and an explanation of the analogy.
-- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The first integrated Bible edition is the public-domain-in-the-U.S. King James Version (1769 standardized text, 66 books). The Scripture Library now downloads and installs its complete chapter-text ZIP directly from eBible.org for offline search. Other translations and 1 Enoch are deferred for now. Texts stay on the device in the Honeycomb Space folder.
+- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The first integrated Bible edition is the public-domain-in-the-U.S. King James Version (1769 standardized text, 66 books). The Scripture Library downloads and installs the complete KJV chapter-text ZIP from eBible.org and offers 1 Enoch separately in R. H. Charles's 1917 English translation from Project Gutenberg. Both are stored locally in Honeycomb Space and searchable offline. 1 Enoch is identified as an additional ancient Jewish text, not silently merged into the 66-book KJV.
 
-This is a research prototype, not an AI chatbot. Search filters the local starter material; it does not generate answers. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
+This is a research prototype, not yet a conversational AI chatbot. Scripture Research retrieves matching local text and displays source filenames and line numbers; it does not generate AI explanations. A model-backed conversational layer remains future work. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
 
 The research methodology and safeguards are documented in [SCRIPTURE_RESEARCH_METHOD.md](docs/SCRIPTURE_RESEARCH_METHOD.md). The feature is currently on the `feature/scripture-library-foundation` branch and has not been merged into the main release.
 
-The KJV 66-book edition is the single Bible source in this first integration. It is not a claim that every Christian tradition uses the same canon.
+The KJV 66-book edition is the primary Bible source. 1 Enoch is a distinct supplementary ancient text with a different canonical status across religious traditions; the app keeps the collections clearly separated.
 
 ## Still not implemented
 
