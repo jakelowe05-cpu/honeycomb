@@ -181,14 +181,16 @@ impl eframe::App for HoneycombApp {
                     ui.label(egui::RichText::new("Your people. Your memories. Your digital home.").size(16.0).color(egui::Color32::from_rgb(105, 116, 105)));
                     ui.add_space(12.0);
 
+                    // Put the Promise Project first so it is visible without scrolling,
+                    // including on shorter displays where the bottom tile row may be clipped.
                     let tiles = [
+                        ("✝", "Bible AI", "The Promise Project · Scripture study.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
                         ("⌂", "My Space", "Everything that's yours.", egui::Color32::from_rgb(218, 178, 112), "My Space"),
                         ("♡", "My People", "Friends, family and community.", egui::Color32::from_rgb(225, 187, 171), "People"),
                         ("▤", "My Files", "Your digital belongings.", egui::Color32::from_rgb(174, 199, 218), "Files"),
                         ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(193, 211, 157), "Backup"),
                         ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
-                        ("✝", "Bible AI", "A Scripture-guided study companion.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
                     ];
                     let gap = 12.0;
                     let width = ui.available_width().max(220.0);
