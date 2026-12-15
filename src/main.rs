@@ -681,13 +681,9 @@ impl eframe::App for HoneycombApp {
                             if ui.button("Get the complete King James Bible").clicked() {
                                 let _ = workspace::open_url("https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip");
                             }
-                            if ui.button("Open 1 Enoch source").clicked() {
-                                let _ = workspace::open_url("https://www.gutenberg.org/ebooks/77935");
-                            }
                         });
                         if !self.scripture_text_status.is_empty() { ui.label(&self.scripture_text_status); }
                         ui.weak("This project currently uses the 66-book King James Version (1769 standardized text). Download the complete plain-text chapter ZIP with the button above, then import the ZIP here. Other translations and 1 Enoch are not part of this first Bible integration.");
-                        ui.weak("1 Enoch is a separate Second Temple Jewish work, not part of the 66-book WEBP collection. Qumran preserves Aramaic fragments of several sections, not the complete book; the complete collection survives in Ge'ez.");
                         ui.horizontal_wrapped(|ui| {
                             if ui.button("Search imported texts").clicked() {
                                 self.scripture_hits = scripture_text::search(&self.scripture_search, 100).unwrap_or_else(|e| {
