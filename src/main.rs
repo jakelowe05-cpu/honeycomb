@@ -154,7 +154,7 @@ impl eframe::App for HoneycombApp {
                         ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(193, 211, 157), "Backup"),
                         ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
-                        ("✝", "Scripture Library", "Explore promises, angels and AI principles.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
+                        ("✝", "Scripture Library", "Study the KJV, 1 Enoch and Scripture research.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
                     ];
                     let gap = 12.0;
                     let width = ui.available_width().max(220.0);
@@ -651,6 +651,7 @@ impl eframe::App for HoneycombApp {
                         ui.selectable_value(&mut self.scripture_section, "Angels".to_string(), "Angel encounters");
                         ui.selectable_value(&mut self.scripture_section, "Principles".to_string(), "AI principles");
                         ui.selectable_value(&mut self.scripture_section, "Text Library".to_string(), "Complete texts");
+                        ui.selectable_value(&mut self.scripture_section, "Research".to_string(), "Scripture research");
                     });
                     ui.add_space(6.0);
                     ui.add(egui::TextEdit::singleline(&mut self.scripture_search)
@@ -684,9 +685,15 @@ impl eframe::App for HoneycombApp {
                                     Err(e) => format!("KJV download/install failed: {e:#}"),
                                 };
                             }
+                            if ui.button("Download and install 1 Enoch (R. H. Charles, 1917)").clicked() {
+                                self.scripture_text_status = match scripture_text::download_enoch() {
+                                    Ok(_) => "Installed 1 Enoch (R. H. Charles, 1917). It is now available for offline search.".into(),
+                                    Err(e) => format!("1 Enoch download/install failed: {e:#}"),
+                                };
+                            }
                         });
                         if !self.scripture_text_status.is_empty() { ui.label(&self.scripture_text_status); }
-                        ui.weak("This project currently uses the 66-book King James Version (1769 standardized text). Use the button above to download and install the complete plain-text KJV chapter archive directly into Honeycomb. Other translations and 1 Enoch are not part of this first Bible integration.");
+                        ui.weak("The KJV is the primary 66-book Bible text. 1 Enoch is offered separately as an additional ancient Jewish text in R. H. Charles's 1917 English translation; it is not silently added to the KJV canon. Both are stored locally and searchable offline after installation.");
                         ui.horizontal_wrapped(|ui| {
                             if ui.button("Search imported texts").clicked() {
                                 self.scripture_hits = scripture_text::search(&self.scripture_search, 100).unwrap_or_else(|e| {
@@ -722,6 +729,28 @@ impl eframe::App for HoneycombApp {
                                     });
                                     ui.add_space(6.0);
                                 }
+                            }
+                            "Research" => {
+                                ui.heading("Scripture Research");
+                                ui.label("Ask a study question or enter a topic. Honeycomb searches your locally installed KJV and 1 Enoch texts and returns source-labelled passages.");
+                                ui.add(egui::TextEdit::multiline(&mut self.scripture_search)
+                                    .hint_text("For example: What does Scripture say about angels and judgment?")
+                                    .desired_width(ui.available_width())
+                                    .desired_rows(3));
+                                if ui.button("Find relevant passages").clicked() {
+                                    self.scripture_hits = scripture_text::search(&self.scripture_search, 30).unwrap_or_else(|e| {
+                                        self.scripture_text_status = format!("Research search failed: {e:#}");
+                                        Vec::new()
+                                    });
+                                }
+                                ui.label(format!("{} passage match(es)", self.scripture_hits.len()));
+                                for hit in &self.scripture_hits {
+                                    egui::Frame::group(ui.style()).inner_margin(egui::Margin::same(9.0)).show(ui, |ui| {
+                                        ui.label(egui::RichText::new(format!("{} • line {}", hit.file_name, hit.line_number)).small().strong().color(egui::Color32::from_rgb(78, 119, 83)));
+                                        ui.label(&hit.excerpt);
+                                    });
+                                }
+                                ui.weak("Research prototype: this version retrieves matching text locally; it does not yet generate AI explanations. The conversational AI engine will be added as a separate, clearly identified layer so it can cite these sources rather than invent passages.");
                             }
                             "Principles" => {
                                 ui.label(egui::RichText::new("Proposed principles for a Scripture-guided AI").strong());
