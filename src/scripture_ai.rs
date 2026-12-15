@@ -32,6 +32,54 @@ pub fn save_history(messages: &[ChatMessage]) -> Result<()> {
     Ok(())
 }
 
+pub fn retrieve_context(question: &str) -> String {
+    use std::collections::HashSet;
+    let mut sections = Vec::new();
+    let mut seen = HashSet::new();
+    let stop = ["what","does","the","bible","scripture","say","about","how","why","when","where","who","and","are","is","was","were","for","from","with","that","this","have","has","had","can","could","would","should","into","unto","your","you","our","their","them","they","his","her","its","not","but","all","any","one","does","mean","meaning","explain"];
+    let mut tokens: Vec<String> = question.split(|c: char| !c.is_alphanumeric())
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| s.len() >= 4 && !stop.contains(&s.as_str()))
+        .collect();
+    tokens.dedup();
+    for token in tokens.iter().take(6) {
+        if let Ok(hits) = crate::scripture_text::search(token, 3) {
+            for hit in hits {
+                let key = format!("{}:{}", hit.file_name, hit.line_number);
+                if seen.insert(key.clone()) {
+                    sections.push(format!("[Local text: {} line {}] {}", hit.file_name, hit.line_number, hit.excerpt));
+                }
+                if sections.len() >= 12 { break; }
+            }
+        }
+        if sections.len() >= 12 { break; }
+    }
+    let q = question.to_lowercase();
+    let promises: Vec<_> = crate::scripture::PROMISES.iter()
+        .filter(|p| q.is_empty() || format!("{} {} {} {} {}", p.reference, p.topic, p.recipient, p.context, p.summary).to_lowercase().split_whitespace().any(|w| w.len() > 3 && q.contains(w)))
+        .take(5).collect();
+    for p in promises {
+        sections.push(format!("[Curated KJV promise record: {}] Topic: {}. Audience: {}. Context: {}. Summary: {}", p.reference, p.topic, p.recipient, p.context, p.summary));
+    }
+    let encounters: Vec<_> = crate::scripture::ANGEL_ENCOUNTERS.iter()
+        .filter(|e| q.is_empty() || format!("{} {} {} {}", e.person, e.reference, e.summary, e.tags).to_lowercase().split_whitespace().any(|w| w.len() > 3 && q.contains(w)))
+        .take(4).collect();
+    for e in encounters {
+        sections.push(format!("[Angel-human encounter: {}] {}. Textual observation: {}", e.reference, e.summary, e.observation));
+    }
+    let principles: Vec<_> = crate::scripture::AI_PRINCIPLES.iter()
+        .filter(|p| q.is_empty() || format!("{} {} {} {}", p.title, p.description, p.reference, p.reasoning).to_lowercase().split_whitespace().any(|w| w.len() > 3 && q.contains(w)))
+        .take(4).collect();
+    for p in principles {
+        sections.push(format!("[Proposed AI conduct principle: {}] {}. Biblical basis: {}. Reasoning: {}", p.title, p.description, p.reference, p.reasoning));
+    }
+    if sections.is_empty() {
+        "No matching locally installed Scripture excerpts or curated research records were found. Do not invent local citations; answer cautiously and invite the user to install/import the KJV and 1 Enoch or refine the question.".to_string()
+    } else {
+        sections.join("\n\n")
+    }
+}
+
 pub fn system_prompt() -> &'static str {
     r#"You are the Scripture-guided assistant inside The Promise Project, a Honeycomb application.
 FOUNDATION:
