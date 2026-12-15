@@ -92,3 +92,27 @@ pub fn search(query: &str, limit: usize) -> Result<Vec<SearchHit>> {
     }
     Ok(hits)
 }
+
+
+/// Downloads and installs the fixed public-domain KJV 1769 text archive from eBible.org.
+pub fn download_kjv() -> Result<usize> {
+    const SOURCE: &str = "https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip";
+    let dir = library_dir()?;
+    let archive_path = dir.join(".kjv-source-download.zip");
+    if archive_path.exists() { fs::remove_file(&archive_path)?; }
+
+    let output = std::process::Command::new("curl")
+        .args(["--fail", "--location", "--silent", "--show-error", "--output"])
+        .arg(&archive_path)
+        .arg(SOURCE)
+        .output()
+        .context("Could not start curl. Check that curl is available and try again.")?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&archive_path);
+        anyhow::bail!("The KJV download failed: {}", String::from_utf8_lossy(&output.stderr).trim());
+    }
+
+    let imported = import_file(&archive_path);
+    let _ = fs::remove_file(&archive_path);
+    imported
+}
