@@ -102,17 +102,13 @@ The current starter entries are educational examples for interface development. 
 
 The desktop prototype can import UTF-8 `.txt`, `.usfm`, `.xml`, and `.md` files, as well as ZIP archives containing those text formats. ZIP extraction is limited to supported text files and flattens entry paths to avoid extracting outside the Scripture folder. Imported files are stored locally under the Honeycomb Space `Scripture` directory and are included when that whole Space is backed up.
 
-### Recommended first Bible source
+### Integrated Bible edition: King James Version
 
-eBible.org provides several public-domain source editions with downloadable plain-text chapter ZIPs:
+The first integrated Bible edition is the **King James Version (KJV), standardized 1769 text, 66-book protocanon** from eBible.org. The source page identifies the text as public domain outside the United Kingdom and provides a plain-text chapter ZIP: https://ebible.org/find/details.php?id=eng-kjv2006 . The direct ZIP is https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip .
 
-- **King James Version (1769, 66-book protocanon):** https://ebible.org/find/details.php?id=eng-kjv2006
-- **King James Version with Apocrypha/Deuterocanon:** https://www.ebible.org/find/details.php?id=eng-kjv
-- **World English Bible (66-book edition):** https://www.ebible.org/find/details.php?id=engwebp
+The desktop Scripture Library offers this source as its single Bible download choice. The user imports the ZIP into the local library; its chapter text files are then searchable offline. The KJV is public domain in the United States. eBible.org notes that Crown rights apply to printing/importing printed copies in the United Kingdom; this project is developed and initially distributed for U.S. use.
 
-The KJV text is public domain in the United States; eBible notes the special Crown rights applicable to printing the KJV in the United Kingdom. The WEB is public domain, but its name is a trademark and its text should not be altered while continuing to label it WEB. Download the plain-text chapter ZIP for the desired edition and import it through Scripture Library → Complete texts.
-
-The library keeps editions as separate files rather than merging their wording or silently choosing one canon. The KJV with Apocrypha is a wider collection than the 66-book editions, but it still does not include 1 Enoch. The Ethiopian Orthodox tradition includes 1 Enoch as canonical; other Jewish and Christian traditions classify it differently.
+The initial integration intentionally uses one translation and one 66-book canon so that references and quotations stay consistent. Other translations, Apocrypha/Deuterocanon, and 1 Enoch are deferred rather than mixed into this first Bible collection.
 
 ### 1 Enoch
 
