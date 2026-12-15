@@ -670,10 +670,15 @@ impl eframe::App for HoneycombApp {
                             Ok(messages) => self.ai_messages = messages,
                             Err(e) => self.ai_status = format!("Could not load saved Bible AI conversation: {e:#}"),
                         }
+                        match scripture_ai::load_settings() {
+                            Ok(settings) => {
+                                self.ai_endpoint = settings.endpoint;
+                                self.ai_model = settings.model;
+                            }
+                            Err(e) => self.ai_status = format!("Could not load Bible AI model settings: {e:#}"),
+                        }
                         self.ai_history_loaded = true;
                     }
-                    if self.ai_endpoint.is_empty() { self.ai_endpoint = "http://127.0.0.1:11434/v1/chat/completions".into(); }
-                    if self.ai_model.is_empty() { self.ai_model = "qwen2.5:7b".into(); }
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("THE PROMISE PROJECT • SCRIPTURE-GUIDED AI").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
                     ui.heading(egui::RichText::new("Bible AI").size(29.0).strong());
@@ -719,6 +724,12 @@ impl eframe::App for HoneycombApp {
                                         let endpoint = self.ai_endpoint.clone();
                                         let model = self.ai_model.clone();
                                         let key = self.ai_api_key.clone();
+                                        if let Err(e) = scripture_ai::save_settings(&scripture_ai::AiSettings {
+                                            endpoint: endpoint.clone(),
+                                            model: model.clone(),
+                                        }) {
+                                            self.ai_status = format!("Could not save model settings: {e:#}");
+                                        }
                                         let history = self.ai_messages.clone();
                                         let context = scripture_ai::retrieve_context(&question);
                                         let (tx, rx) = mpsc::channel();
