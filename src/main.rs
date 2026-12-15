@@ -652,6 +652,10 @@ impl eframe::App for HoneycombApp {
                         ui.selectable_value(&mut self.scripture_section, "Principles".to_string(), "AI principles");
                         ui.selectable_value(&mut self.scripture_section, "Text Library".to_string(), "Complete texts");
                     });
+                    ui.add_space(6.0);
+                    ui.add(egui::TextEdit::singleline(&mut self.scripture_search)
+                        .hint_text("Search topics, people, references or words…")
+                        .desired_width(ui.available_width().min(520.0)));
                     if self.scripture_section == "Text Library" {
                         ui.label("Bring complete source texts into your private Honeycomb library. Imported texts stay on this device and are included in your normal Honeycomb Space backup.");
                         ui.horizontal_wrapped(|ui| {
@@ -702,10 +706,6 @@ impl eframe::App for HoneycombApp {
                         }
                         ui.weak("Search is local and text-based. Results preserve the source filename and line number; they are discovery aids, not a substitute for checking the surrounding chapter and edition.");
                     }
-                    ui.add_space(6.0);
-                    ui.add(egui::TextEdit::singleline(&mut self.scripture_search)
-                        .hint_text("Search topics, people, references or words…")
-                        .desired_width(ui.available_width().min(520.0)));
                     let query = self.scripture_search.trim().to_lowercase();
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         match self.scripture_section.as_str() {
