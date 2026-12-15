@@ -33,13 +33,13 @@ pub fn import_file(source: &Path) -> Result<usize> {
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i)?;
             if entry.is_dir() { continue; }
-            let name = Path::new(entry.name()).file_name().and_then(|n| n.to_str()).unwrap_or("");
-            let name_path = Path::new(name);
+            let name = Path::new(entry.name()).file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+            let name_path = Path::new(&name);
             if !allowed_text(name_path) { continue; }
             let mut contents = Vec::new();
             entry.read_to_end(&mut contents)?;
             let text = String::from_utf8(contents).context("A ZIP text entry is not UTF-8")?;
-            let target = unique_path(&dir, name);
+            let target = unique_path(&dir, &name);
             fs::write(target, text)?;
             imported += 1;
         }
@@ -115,4 +115,34 @@ pub fn download_kjv() -> Result<usize> {
     let imported = import_file(&archive_path);
     let _ = fs::remove_file(&archive_path);
     imported
+}
+
+
+/// Downloads the public-domain R. H. Charles 1917 English translation of 1 Enoch
+/// from Project Gutenberg and stores it separately from the KJV.
+pub fn download_enoch() -> Result<usize> {
+    const SOURCE: &str = "https://www.gutenberg.org/cache/epub/77935/pg77935.txt";
+    let dir = library_dir()?;
+    let temporary = dir.join(".enoch-download-source.txt");
+    if temporary.exists() { fs::remove_file(&temporary)?; }
+    let output = std::process::Command::new("curl")
+        .args(["--fail", "--location", "--silent", "--show-error", "--output"])
+        .arg(&temporary)
+        .arg(SOURCE)
+        .output()
+        .context("Could not start curl. Check that curl is available and try again.")?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&temporary);
+        anyhow::bail!("1 Enoch download failed: {}", String::from_utf8_lossy(&output.stderr).trim());
+    }
+    let result = (|| -> Result<usize> {
+        let text = fs::read_to_string(&temporary).context("The downloaded 1 Enoch text was not valid UTF-8.")?;
+        if !text.contains("R. H. CHARLES") || !text.contains("*** START OF THE PROJECT GUTENBERG EBOOK") {
+            anyhow::bail!("The downloaded file did not match the expected Project Gutenberg 1 Enoch edition.");
+        }
+        fs::write(unique_path(&dir, "1-Enoch-RH-Charles-1917.txt"), text)?;
+        Ok(1)
+    })();
+    let _ = fs::remove_file(&temporary);
+    result
 }
