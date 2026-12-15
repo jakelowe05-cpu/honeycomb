@@ -34,7 +34,7 @@ The Windows desktop workspace now includes a **Scripture Library** tile with thr
 - **God's promises:** a small, curated starter set with Bible references, quoted KJV text, intended recipients, context, and a short explanation.
 - **Angel encounters:** selected biblical accounts with notes about what happens in each encounter.
 - **AI principles:** proposed interaction principles with supporting passages and an explanation of the analogy.
-- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The recommended starter source is the public-domain World English Bible (66-book edition); its chapter-text ZIP can be imported directly. 1 Enoch can be imported separately from the public-domain R. H. Charles 1917 translation available through Project Gutenberg. Texts stay on the device in the Honeycomb Space folder.
+- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. Available Bible sources include the public-domain KJV (66 books), KJV with Apocrypha/Deuterocanon, and World English Bible (66 books); their chapter-text ZIPs can be imported directly. 1 Enoch can be imported separately from the public-domain R. H. Charles 1917 translation available through Project Gutenberg. Texts stay on the device in the Honeycomb Space folder.
 
 This is a research prototype, not an AI chatbot. Search filters the local starter material; it does not generate answers. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
 
