@@ -3,6 +3,7 @@ mod friends;
 mod identity;
 mod pairing;
 mod peer;
+mod scripture;
 mod vault;
 mod workspace;
 
@@ -55,6 +56,8 @@ struct HoneycombApp {
     friend_scope: String,
     friend_agreements: Vec<friends::BackupAgreement>,
     friend_agreements_loaded: bool,
+    scripture_search: String,
+    scripture_section: String,
 }
 
 impl eframe::App for HoneycombApp {
@@ -148,6 +151,7 @@ impl eframe::App for HoneycombApp {
                         ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(193, 211, 157), "Backup"),
                         ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
                         ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
+                        ("✝", "Scripture Library", "Explore promises, angels and AI principles.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
                     ];
                     let gap = 12.0;
                     let width = ui.available_width().max(220.0);
@@ -632,6 +636,76 @@ impl eframe::App for HoneycombApp {
                     }
                     if !self.workspace_status.is_empty() { ui.label(&self.workspace_status); }
                     ui.weak("Files are stored locally in your Honeycomb Space. They are included when you back up the default Honeycomb Space folder; peer replication is not yet automatic.");
+                }
+                "Scripture" => {
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("SCRIPTURE-GUIDED AI • RESEARCH FOUNDATION").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
+                    ui.heading(egui::RichText::new("Scripture Library").size(29.0).strong());
+                    ui.label("A growing, source-first research library. Every entry shows its biblical reference and intended context.");
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut self.scripture_section, "Promises".to_string(), "God's promises");
+                        ui.selectable_value(&mut self.scripture_section, "Angels".to_string(), "Angel encounters");
+                        ui.selectable_value(&mut self.scripture_section, "Principles".to_string(), "AI principles");
+                    });
+                    ui.add_space(6.0);
+                    ui.add(egui::TextEdit::singleline(&mut self.scripture_search)
+                        .hint_text("Search topics, people, references or words…")
+                        .desired_width(ui.available_width().min(520.0)));
+                    let query = self.scripture_search.trim().to_lowercase();
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        match self.scripture_section.as_str() {
+                            "Angels" => {
+                                ui.label(egui::RichText::new("Recorded encounters between angels and people").strong());
+                                ui.weak("These are selected starting points, not yet an exhaustive catalogue of every angelic appearance.");
+                                for item in scripture::ANGEL_ENCOUNTERS.iter().filter(|item| {
+                                    query.is_empty() || format!("{} {} {} {} {}", item.person, item.reference, item.summary, item.observation, item.tags).to_lowercase().contains(&query)
+                                }) {
+                                    egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                                        ui.heading(item.person);
+                                        ui.label(egui::RichText::new(item.reference).small().strong().color(egui::Color32::from_rgb(78, 119, 83)));
+                                        ui.label(item.summary);
+                                        ui.label(egui::RichText::new(format!("Research observation: {}", item.observation)).small());
+                                    });
+                                    ui.add_space(6.0);
+                                }
+                            }
+                            "Principles" => {
+                                ui.label(egui::RichText::new("Proposed principles for a Scripture-guided AI").strong());
+                                ui.weak("These are modern ethical applications drawn by analogy from biblical passages—not claims that AI is an angel or has angelic authority.");
+                                for item in scripture::AI_PRINCIPLES.iter().filter(|item| {
+                                    query.is_empty() || format!("{} {} {} {}", item.title, item.description, item.reference, item.reasoning).to_lowercase().contains(&query)
+                                }) {
+                                    egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                                        ui.heading(item.title);
+                                        ui.label(item.description);
+                                        ui.label(egui::RichText::new(format!("Biblical basis: {}", item.reference)).small().strong().color(egui::Color32::from_rgb(78, 119, 83)));
+                                        ui.label(egui::RichText::new(item.reasoning).small());
+                                    });
+                                    ui.add_space(6.0);
+                                }
+                            }
+                            _ => {
+                                ui.label(egui::RichText::new("Selected promises of God").strong());
+                                ui.weak("Starter collection only. This is not the complete 7,487-item catalogue, and the historical count and classifications still require independent verification.");
+                                for item in scripture::PROMISES.iter().filter(|item| {
+                                    query.is_empty() || format!("{} {} {} {} {} {}", item.reference, item.recipient, item.topic, item.summary, item.text, item.context).to_lowercase().contains(&query)
+                                }) {
+                                    egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                                        ui.heading(item.topic);
+                                        ui.label(egui::RichText::new(item.reference).small().strong().color(egui::Color32::from_rgb(78, 119, 83)));
+                                        ui.label(egui::RichText::new(format!("“{}”", item.text)).italics());
+                                        ui.label(format!("Recipient / audience: {}", item.recipient));
+                                        ui.label(egui::RichText::new(format!("Context: {}", item.context)).small());
+                                        ui.label(egui::RichText::new(item.summary).small());
+                                    });
+                                    ui.add_space(6.0);
+                                }
+                            }
+                        }
+                    });
+                    ui.add_space(8.0);
+                    ui.weak("Research standard: distinguish the passage itself, its original audience and context, and any present-day application. The library does not generate divine messages or replace personal study of Scripture.");
                 }
                 "Applications" => {
                     ui.add_space(4.0);
