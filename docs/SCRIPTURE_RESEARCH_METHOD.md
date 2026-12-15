@@ -104,9 +104,15 @@ The desktop prototype can import UTF-8 `.txt`, `.usfm`, `.xml`, and `.md` files,
 
 ### Recommended first Bible source
 
-Use the **World English Bible (WEBP)** 66-book edition from eBible.org. The publisher identifies this edition as public domain and provides a ZIP of plain-text chapter files. Import that ZIP through Scripture Library → Complete texts. Source and license: https://www.ebible.org/find/details.php?id=engwebp . The World English Bible name is a trademark; do not alter its text while continuing to label it WEB.
+eBible.org provides several public-domain source editions with downloadable plain-text chapter ZIPs:
 
-This 66-book edition is a practical initial base text, not a universal definition of the biblical canon. Other public-domain or properly licensed editions can be added as separate files and must retain their translation and source labels. This WEBP variant omits the Deuterocanon/Apocrypha.
+- **King James Version (1769, 66-book protocanon):** https://ebible.org/find/details.php?id=eng-kjv2006
+- **King James Version with Apocrypha/Deuterocanon:** https://www.ebible.org/find/details.php?id=eng-kjv
+- **World English Bible (66-book edition):** https://www.ebible.org/find/details.php?id=engwebp
+
+The KJV text is public domain in the United States; eBible notes the special Crown rights applicable to printing the KJV in the United Kingdom. The WEB is public domain, but its name is a trademark and its text should not be altered while continuing to label it WEB. Download the plain-text chapter ZIP for the desired edition and import it through Scripture Library → Complete texts.
+
+The library keeps editions as separate files rather than merging their wording or silently choosing one canon. The KJV with Apocrypha is a wider collection than the 66-book editions, but it still does not include 1 Enoch. The Ethiopian Orthodox tradition includes 1 Enoch as canonical; other Jewish and Christian traditions classify it differently.
 
 ### 1 Enoch
 
