@@ -4,6 +4,7 @@ mod identity;
 mod pairing;
 mod peer;
 mod scripture;
+mod scripture_text;
 mod vault;
 mod workspace;
 
@@ -58,6 +59,8 @@ struct HoneycombApp {
     friend_agreements_loaded: bool,
     scripture_search: String,
     scripture_section: String,
+    scripture_hits: Vec<scripture_text::SearchHit>,
+    scripture_text_status: String,
 }
 
 impl eframe::App for HoneycombApp {
@@ -647,7 +650,58 @@ impl eframe::App for HoneycombApp {
                         ui.selectable_value(&mut self.scripture_section, "Promises".to_string(), "God's promises");
                         ui.selectable_value(&mut self.scripture_section, "Angels".to_string(), "Angel encounters");
                         ui.selectable_value(&mut self.scripture_section, "Principles".to_string(), "AI principles");
+                        ui.selectable_value(&mut self.scripture_section, "Text Library".to_string(), "Complete texts");
                     });
+                    if self.scripture_section == "Text Library" {
+                        ui.label("Bring complete source texts into your private Honeycomb library. Imported texts stay on this device and are included in your normal Honeycomb Space backup.");
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.button("Import Bible text / chapter ZIP…").clicked() {
+                                if let Some(paths) = rfd::FileDialog::new()
+                                    .add_filter("Bible text or ZIP", &["zip", "txt", "usfm", "xml", "md"])
+                                    .pick_files() {
+                                    let mut added = 0usize;
+                                    let mut errors = Vec::new();
+                                    for path in paths {
+                                        match scripture_text::import_file(&path) {
+                                            Ok(count) => added += count,
+                                            Err(e) => errors.push(format!("{}: {e:#}", path.file_name().unwrap_or_default().to_string_lossy())),
+                                        }
+                                    }
+                                    self.scripture_text_status = if errors.is_empty() {
+                                        format!("Imported {added} text file(s) into the local Scripture Library.")
+                                    } else {
+                                        format!("Imported {added} file(s). {}", errors.join(" | "))
+                                    };
+                                }
+                            }
+                            if ui.button("Open World English Bible downloads").clicked() {
+                                let _ = workspace::open_url("https://www.ebible.org/find/details.php?id=engwebp");
+                            }
+                            if ui.button("Open 1 Enoch source").clicked() {
+                                let _ = workspace::open_url("https://www.gutenberg.org/ebooks/77935");
+                            }
+                        });
+                        if !self.scripture_text_status.is_empty() { ui.label(&self.scripture_text_status); }
+                        ui.weak("Recommended Bible source: World English Bible (WEBP), public domain, 66-book edition. Download the plain-text chapter ZIP, then import the ZIP here. For 1 Enoch, download the plain-text R. H. Charles 1917 edition from Project Gutenberg and import the .txt file.");
+                        ui.weak("1 Enoch is a separate Second Temple Jewish work, not part of the 66-book WEBP collection. Qumran preserves Aramaic fragments of several sections, not the complete book; the complete collection survives in Ge'ez.");
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.button("Search imported texts").clicked() {
+                                self.scripture_hits = scripture_text::search(&self.scripture_search, 100).unwrap_or_else(|e| {
+                                    self.scripture_text_status = format!("Search failed: {e:#}");
+                                    Vec::new()
+                                });
+                            }
+                            if ui.button("Clear results").clicked() { self.scripture_hits.clear(); }
+                        });
+                        ui.label(format!("{} search result(s) shown", self.scripture_hits.len()));
+                        for hit in &self.scripture_hits {
+                            egui::Frame::group(ui.style()).inner_margin(egui::Margin::same(8.0)).show(ui, |ui| {
+                                ui.label(egui::RichText::new(format!("{} • line {}", hit.file_name, hit.line_number)).small().strong().color(egui::Color32::from_rgb(78, 119, 83)));
+                                ui.label(&hit.excerpt);
+                            });
+                        }
+                        ui.weak("Search is local and text-based. Results preserve the source filename and line number; they are discovery aids, not a substitute for checking the surrounding chapter and edition.");
+                    }
                     ui.add_space(6.0);
                     ui.add(egui::TextEdit::singleline(&mut self.scripture_search)
                         .hint_text("Search topics, people, references or words…")
