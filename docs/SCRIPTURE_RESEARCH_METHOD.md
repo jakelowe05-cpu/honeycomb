@@ -106,7 +106,7 @@ The desktop prototype can import UTF-8 `.txt`, `.usfm`, `.xml`, and `.md` files,
 
 The first integrated Bible edition is the **King James Version (KJV), standardized 1769 text, 66-book protocanon** from eBible.org. The source page identifies the text as public domain outside the United Kingdom and provides a plain-text chapter ZIP: https://ebible.org/find/details.php?id=eng-kjv2006 . The direct ZIP is https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip .
 
-The desktop Scripture Library offers this source as its single Bible download choice. The user imports the ZIP into the local library; its chapter text files are then searchable offline. The KJV is public domain in the United States. eBible.org notes that Crown rights apply to printing/importing printed copies in the United Kingdom; this project is developed and initially distributed for U.S. use.
+The desktop Scripture Library offers this source as its single Bible edition and includes a one-click download-and-install action. It downloads the official plain-text chapter ZIP over HTTPS, imports the text files into the local Honeycomb Space, and makes them searchable offline. The KJV is public domain in the United States. eBible.org notes that Crown rights apply to printing/importing printed copies in the United Kingdom; this project is developed and initially distributed for U.S. use.
 
 The initial integration intentionally uses one translation and one 66-book canon so that references and quotations stay consistent. Other translations, Apocrypha/Deuterocanon, and 1 Enoch are deferred rather than mixed into this first Bible collection.
 
