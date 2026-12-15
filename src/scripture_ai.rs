@@ -10,6 +10,39 @@ pub struct ChatMessage {
     pub content: String,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiSettings {
+    pub endpoint: String,
+    pub model: String,
+}
+impl Default for AiSettings {
+    fn default() -> Self {
+        Self {
+            endpoint: "http://127.0.0.1:11434/v1/chat/completions".into(),
+            model: "qwen2.5:7b".into(),
+        }
+    }
+}
+fn settings_path() -> Result<PathBuf> {
+    let dir = crate::workspace::root()?.join("Bible AI");
+    fs::create_dir_all(&dir)?;
+    Ok(dir.join("settings.json"))
+}
+pub fn load_settings() -> Result<AiSettings> {
+    let path = settings_path()?;
+    if !path.exists() { return Ok(AiSettings::default()); }
+    let data = fs::read(path).context("Could not read Bible AI settings")?;
+    serde_json::from_slice(&data).context("Bible AI settings are damaged")
+}
+pub fn save_settings(settings: &AiSettings) -> Result<()> {
+    let path = settings_path()?;
+    let temp = path.with_extension("json.tmp");
+    fs::write(&temp, serde_json::to_vec_pretty(settings)?)?;
+    if path.exists() { fs::remove_file(&path)?; }
+    fs::rename(&temp, &path).context("Could not save Bible AI settings")
+}
+
 fn history_path() -> Result<PathBuf> {
     let dir = crate::workspace::root()?.join("Bible AI");
     fs::create_dir_all(&dir)?;
