@@ -80,7 +80,7 @@ For every answer involving Scripture, the system should:
 
 ## Translation and copyright
 
-The prototype uses King James Version quotations, which are public domain in the United States. Before adding other translations, record their copyright status, license terms, permitted display, storage, redistribution, and any restrictions on use with AI systems. Do not assume that a translation may be copied into a database or supplied to a model merely because it can be read online.
+The prototype uses the King James Version (KJV) and R. H. Charles's 1917 English translation of 1 Enoch. Both source editions are public domain in the United States. Before adding other translations, record their copyright status, license terms, permitted display, storage, redistribution, and any restrictions on use with AI systems. Do not assume that a translation may be copied into a database or supplied to a model merely because it can be read online.
 
 ## Quality control
 
@@ -106,16 +106,16 @@ The desktop prototype can import UTF-8 `.txt`, `.usfm`, `.xml`, and `.md` files,
 
 The first integrated Bible edition is the **King James Version (KJV), standardized 1769 text, 66-book protocanon** from eBible.org. The source page identifies the text as public domain outside the United Kingdom and provides a plain-text chapter ZIP: https://ebible.org/find/details.php?id=eng-kjv2006 . The direct ZIP is https://ebible.org/Scriptures/eng-kjv2006_readaloud.zip .
 
-The desktop Scripture Library offers this source as its single Bible edition and includes a one-click download-and-install action. It downloads the official plain-text chapter ZIP over HTTPS, imports the text files into the local Honeycomb Space, and makes them searchable offline. The KJV is public domain in the United States. eBible.org notes that Crown rights apply to printing/importing printed copies in the United Kingdom; this project is developed and initially distributed for U.S. use.
+The desktop Scripture Library offers this source as its primary Bible edition and includes a one-click download-and-install action. It downloads the plain-text chapter ZIP over HTTPS, imports the text files into the local Honeycomb Space, and makes them searchable offline. The KJV is public domain in the United States. eBible.org notes that Crown rights apply to printing/importing printed copies in the United Kingdom; this project is developed and initially distributed for U.S. use.
 
-The initial integration intentionally uses one translation and one 66-book canon so that references and quotations stay consistent. Other translations, Apocrypha/Deuterocanon, and 1 Enoch are deferred rather than mixed into this first Bible collection.
+The initial Bible collection intentionally uses one translation and one 66-book canon so that references and quotations stay consistent. Other Bible translations and Apocrypha/Deuterocanon remain deferred. 1 Enoch is provided as a distinct supplementary ancient-text collection.
 
 ### 1 Enoch
 
-Keep **1 Enoch** as a separate ancient-text collection, not silently folded into the 66-book Bible. A public-domain-in-the-US English source is R. H. Charles's 1917 translation, available as Project Gutenberg eBook 77935: https://www.gutenberg.org/ebooks/77935 . Download its plain-text format and import the `.txt` file.
+Keep **1 Enoch** as a separate ancient-text collection, not silently folded into the 66-book KJV. The desktop app now has a one-click installer for R. H. Charles's 1917 English translation, Project Gutenberg eBook 77935: https://www.gutenberg.org/ebooks/77935 . It downloads the plain-text edition over HTTPS, checks for expected edition markers, and stores it locally as `1-Enoch-RH-Charles-1917.txt`. The text is searchable offline after installation. Project Gutenberg identifies this edition as first published in 1917 and public domain in the United States. The full book survives in Ge'ez; the English text is a translation, not the original manuscript.
 
 Historical note: Qumran Cave 4 yielded Aramaic fragments from 11 manuscripts representing parts of 1 Enoch; these do not comprise the complete book. The complete collection survives in Ge'ez (Ethiopic). The Book of Parables (chapters 37–71) is not represented among the Qumran fragments. See George W. E. Nickelsburg's overview: https://library.biblicalarchaeology.org/sidebar/dead-sea-scrolls-spotlight-the-book-of-enoch/ and James C. VanderKam, “The Book of Enoch and the Qumran Scrolls,” *The Oxford Handbook of the Dead Sea Scrolls* (2011).
 
 ### Search and interpretation limitations
 
-The current text search is literal, line-based, and local. It does not yet understand verse structure, chapter boundaries, original-language morphology, parallel translations, or theological relationships. A result is a pointer to a source line, not an interpreted answer. The imported source file and its edition metadata must remain identifiable. Future work should add structured verse records, translation selectors, cross-references, and retrieval that always returns surrounding context.
+The current text search is literal, line-based, and local. The Scripture Research view accepts a question or topic and retrieves matching lines from installed KJV and 1 Enoch files; it does not yet generate AI explanations or reason over the sources. It does not yet understand verse structure, chapter boundaries, original-language morphology, parallel translations, or theological relationships. A result is a pointer to a source line, not an interpreted answer. The imported source file and its edition metadata must remain identifiable. Future work should add structured verse records, translation selectors, cross-references, contextual retrieval, and a model-backed conversational engine that cites retrieved sources.
