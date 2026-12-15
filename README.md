@@ -86,3 +86,31 @@ The chat retrieves relevant material from the locally installed KJV and 1 Enoch 
 ### Current research status
 
 The promise catalogue and angel-encounter catalogue are not complete. The current curated promise and encounter records are starter material. Search is currently line-based rather than a fully verse-aware concordance; some imported text citations are filename and line number. A complete, audited 7,487-promise dataset, exhaustive encounter catalogue, verse-aware parser, source review workflow, and more extensive testing remain future work.
+
+
+## Honeycomb application layers (early foundation)
+
+Honeycomb now has an initial local application registry and tile manager on the `feature/scripture-library-foundation` branch.
+
+- App manifests are JSON files selected by the user. The installer validates IDs, runtime declarations, URLs, and relative entrypoint paths before registering a tile.
+- Installed app records are stored in `%APPDATA%\\Honeycomb\\Space\\applications\\registry.json` on Windows.
+- Each installed app receives a separate data directory under `applications/installed/<app-id>`. Uninstalling a tile deliberately retains that data directory.
+- The built-in Bible AI / Promise Project is registered as a Honeycomb module.
+- Web manifests can launch an HTTPS or HTTP URL in the system browser.
+- The application manager displays runtime support honestly. Windows compatibility, Linux containers, and Android emulation are declared extension points only; their runtime engines are not included in this build.
+- Existing winget buttons in the freeware catalogue still install normal Windows programs outside Honeycomb's tile runtime. They are not yet wrapped or emulated inside a tile.
+
+### Example web app manifest
+
+```json
+{
+  "id": "org.example.my-web-app",
+  "name": "My Web App",
+  "description": "A web app launched from a Honeycomb tile.",
+  "version": "1.0.0",
+  "runtime": "web",
+  "launch_url": "https://example.com"
+}
+```
+
+This is a first registry/manifest milestone, not yet a universal package installer or emulator. Do not install manifests from sources you do not trust; later package formats will need signing, sandbox enforcement, runtime permission prompts, and update verification before executing third-party code.
