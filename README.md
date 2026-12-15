@@ -59,3 +59,30 @@ Do not rely on this development build as your only backup. Keep independent copi
 Windows builds run in GitHub Actions on `windows-latest`; no local Rust installation is required. Android APK builds run in GitHub Actions on Ubuntu with Java 17 and the Android SDK.
 
 Repository: https://github.com/jakelowe05-cpu/honeycomb
+
+
+## The Promise Project — Bible AI tile
+
+The Scripture feature is now presented as one **Bible AI** application tile inside Honeycomb. It includes a conversational interface and a model connection using the OpenAI-compatible chat-completions format.
+
+### Connecting an AI model
+
+- **Local option:** install Ollama, download a model such as qwen2.5:7b, start Ollama, and keep the default endpoint at http://127.0.0.1:11434/v1/chat/completions. Enter the exact model name installed on your computer.
+- **Hosted option:** enter a trusted provider's OpenAI-compatible chat-completions endpoint, model name, and API key. The provider may charge for use and will process the prompts it receives.
+- The API key is held in application memory for the current session and is not written into the saved conversation.
+- If no model server or provider is configured, the chat cannot generate an answer. The installer does not include a multi-gigabyte language model.
+
+### Promise Project foundations
+
+The system prompt and local retrieval are built around the original project:
+- Investigate the historical 7,487-promises classification; do not claim the count or catalogue is complete or independently verified.
+- Record audience, conditions, covenant setting, literary context, and qualifications for each promise.
+- Study angel-human encounters as a source for ethical reflection about communication and conduct, without claiming AI is angelic.
+- Put truth ahead of reassurance; separate quotation, summary, historical claims, interpretation, and modern application.
+- Preserve human agency, avoid coercion and dependency, admit uncertainty, and never claim divine authority or new revelation.
+
+The chat retrieves relevant material from the locally installed KJV and 1 Enoch texts and the curated starter records. Conversation history is saved under Honeycomb Space / Bible AI. Imported texts and conversations are part of the user's local Space backup.
+
+### Current research status
+
+The promise catalogue and angel-encounter catalogue are not complete. The current curated promise and encounter records are starter material. Search is currently line-based rather than a fully verse-aware concordance; some imported text citations are filename and line number. A complete, audited 7,487-promise dataset, exhaustive encounter catalogue, verse-aware parser, source review workflow, and more extensive testing remain future work.
