@@ -34,7 +34,7 @@ The Windows desktop workspace now includes a **Scripture Library** tile with thr
 - **God's promises:** a small, curated starter set with Bible references, quoted KJV text, intended recipients, context, and a short explanation.
 - **Angel encounters:** selected biblical accounts with notes about what happens in each encounter.
 - **AI principles:** proposed interaction principles with supporting passages and an explanation of the analogy.
-- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The first integrated Bible edition is the public-domain-in-the-U.S. King James Version (1769 standardized text, 66 books). Its complete chapter-text ZIP can be downloaded from the Scripture Library and imported for offline search. Other translations and 1 Enoch are deferred for now. Texts stay on the device in the Honeycomb Space folder.
+- **Complete texts:** import and search local UTF-8 Bible and ancient-text files. The first integrated Bible edition is the public-domain-in-the-U.S. King James Version (1769 standardized text, 66 books). The Scripture Library now downloads and installs its complete chapter-text ZIP directly from eBible.org for offline search. Other translations and 1 Enoch are deferred for now. Texts stay on the device in the Honeycomb Space folder.
 
 This is a research prototype, not an AI chatbot. Search filters the local starter material; it does not generate answers. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
 
