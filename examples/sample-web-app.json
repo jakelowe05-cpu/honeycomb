@@ -1,0 +1,8 @@
+{
+  "id": "org.honeycomb.example.web",
+  "name": "Example Web Tile",
+  "description": "A sample web application tile for testing Honeycomb's application registry.",
+  "version": "1.0.0",
+  "runtime": "web",
+  "launch_url": "https://example.com"
+}
