@@ -27,6 +27,18 @@ The desktop workspace is stored under `%APPDATA%\Honeycomb\Space\` on Windows (o
 
 Android media selection keeps a local content-URI reference and its granted read permission; it does not copy every selected media item into Honeycomb's private storage.
 
+## Scripture Library (new prototype)
+
+The Windows desktop workspace now includes a **Scripture Library** tile with three research views:
+
+- **God's promises:** a small, curated starter set with Bible references, quoted KJV text, intended recipients, context, and a short explanation.
+- **Angel encounters:** selected biblical accounts with notes about what happens in each encounter.
+- **AI principles:** proposed interaction principles with supporting passages and an explanation of the analogy.
+
+This is a research prototype, not an AI chatbot. Search filters the local starter material; it does not generate answers. The entries are not the complete 7,487-promise catalogue. That historical count and its classifications must be independently checked before being presented as a verified total. The angel examples are also not yet exhaustive.
+
+The research methodology and safeguards are documented in [SCRIPTURE_RESEARCH_METHOD.md](docs/SCRIPTURE_RESEARCH_METHOD.md). The feature is currently on the `feature/scripture-library-foundation` branch and has not been merged into the main release.
+
 ## Still not implemented
 
 This is not yet the complete Honeycomb vision. In particular:
