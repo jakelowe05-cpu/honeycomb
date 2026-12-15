@@ -96,3 +96,24 @@ The prototype uses King James Version quotations, which are public domain in the
 ## Initial prototype disclaimer
 
 The current starter entries are educational examples for interface development. They are not a complete or independently audited biblical catalogue. The application does not yet provide AI-generated biblical answers.
+
+
+## Complete source-text library
+
+The desktop prototype can import UTF-8 `.txt`, `.usfm`, `.xml`, and `.md` files, as well as ZIP archives containing those text formats. ZIP extraction is limited to supported text files and flattens entry paths to avoid extracting outside the Scripture folder. Imported files are stored locally under the Honeycomb Space `Scripture` directory and are included when that whole Space is backed up.
+
+### Recommended first Bible source
+
+Use the **World English Bible (WEBP)** 66-book edition from eBible.org. The publisher identifies this edition as public domain and provides a ZIP of plain-text chapter files. Import that ZIP through Scripture Library → Complete texts. Source and license: https://www.ebible.org/find/details.php?id=engwebp . The World English Bible name is a trademark; do not alter its text while continuing to label it WEB.
+
+This 66-book edition is a practical initial base text, not a universal definition of the biblical canon. Other public-domain or properly licensed editions can be added as separate files and must retain their translation and source labels. This WEBP variant omits the Deuterocanon/Apocrypha.
+
+### 1 Enoch
+
+Keep **1 Enoch** as a separate ancient-text collection, not silently folded into the 66-book Bible. A public-domain-in-the-US English source is R. H. Charles's 1917 translation, available as Project Gutenberg eBook 77935: https://www.gutenberg.org/ebooks/77935 . Download its plain-text format and import the `.txt` file.
+
+Historical note: Qumran Cave 4 yielded Aramaic fragments from 11 manuscripts representing parts of 1 Enoch; these do not comprise the complete book. The complete collection survives in Ge'ez (Ethiopic). The Book of Parables (chapters 37–71) is not represented among the Qumran fragments. See George W. E. Nickelsburg's overview: https://library.biblicalarchaeology.org/sidebar/dead-sea-scrolls-spotlight-the-book-of-enoch/ and James C. VanderKam, “The Book of Enoch and the Qumran Scrolls,” *The Oxford Handbook of the Dead Sea Scrolls* (2011).
+
+### Search and interpretation limitations
+
+The current text search is literal, line-based, and local. It does not yet understand verse structure, chapter boundaries, original-language morphology, parallel translations, or theological relationships. A result is a pointer to a source line, not an interpreted answer. The imported source file and its edition metadata must remain identifiable. Future work should add structured verse records, translation selectors, cross-references, and retrieval that always returns surrounding context.
