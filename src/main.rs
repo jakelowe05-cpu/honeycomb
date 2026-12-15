@@ -1,3 +1,4 @@
+mod apps;
 mod backup;
 mod friends;
 mod identity;
@@ -51,6 +52,9 @@ struct HoneycombApp {
     rename_path: Option<PathBuf>,
     rename_name: String,
     app_search: String,
+    apps_loaded: bool,
+    installed_apps: Vec<apps::InstalledApp>,
+    app_manifest_path: String,
     friend_name: String,
     friend_device_id: String,
     friend_stores_gb: String,
@@ -112,6 +116,13 @@ impl eframe::App for HoneycombApp {
                 Ok(profile) => { self.profile = profile; self.profile_loaded = true; }
                 Err(e) => { self.workspace_status = format!("Could not load profile: {e:#}"); self.profile_loaded = true; }
             }
+        }
+        if !self.apps_loaded {
+            match apps::load_registry() {
+                Ok(registry) => self.installed_apps = registry.applications,
+                Err(e) => self.workspace_status = format!("Could not load installed applications: {e:#}"),
+            }
+            self.apps_loaded = true;
         }
         if !self.friend_agreements_loaded {
             match friends::list() {
@@ -203,6 +214,21 @@ impl eframe::App for HoneycombApp {
                                 if (index + 1) % columns == 0 { ui.end_row(); }
                             }
                         });
+                    if !self.installed_apps.is_empty() {
+                        ui.add_space(12.0);
+                        ui.label(egui::RichText::new("YOUR INSTALLED APPLICATIONS").small().strong().color(egui::Color32::from_rgb(94, 128, 100)));
+                        ui.horizontal_wrapped(|ui| {
+                            for app in self.installed_apps.clone() {
+                                if ui.button(format!("{}  →", app.manifest.name)).clicked() {
+                                    if app.manifest.id == "org.honeycomb.promise-project" {
+                                        self.current_page = "Scripture".into();
+                                    } else if let Err(e) = apps::open_app(&app) {
+                                        self.workspace_status = format!("{}: {e:#}", app.manifest.name);
+                                    }
+                                }
+                            }
+                        });
+                    }
                     ui.add_space(18.0);
                     egui::Frame::none()
                         .fill(egui::Color32::from_rgb(238, 242, 234))
@@ -904,7 +930,75 @@ impl eframe::App for HoneycombApp {
                     ui.weak("Research standard: distinguish the passage itself, its original audience and context, and any present-day application. The library does not generate divine messages or replace personal study of Scripture.");
                 }
                 "Applications" => {
+                    if !self.apps_loaded {
+                        match apps::load_registry() {
+                            Ok(registry) => self.installed_apps = registry.applications,
+                            Err(e) => self.workspace_status = format!("Could not load installed applications: {e:#}"),
+                        }
+                        self.apps_loaded = true;
+                    }
                     ui.add_space(4.0);
+                    ui.label(egui::RichText::new("APPLICATION MANAGER").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
+                    ui.heading(egui::RichText::new("Installed applications").size(25.0));
+                    ui.label("Install a Honeycomb app manifest to register a tile and create an isolated app-data folder. Uninstalling a tile preserves its data.");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.text_edit_singleline(&mut self.app_manifest_path);
+                        if ui.button("Browse manifest…").clicked() {
+                            if let Some(path) = rfd::FileDialog::new().add_filter("Honeycomb app manifest", &["json"]).pick_file() {
+                                self.app_manifest_path = path.to_string_lossy().to_string();
+                            }
+                        }
+                        if ui.button("Install manifest").clicked() {
+                            if self.app_manifest_path.trim().is_empty() {
+                                self.workspace_status = "Choose a Honeycomb app manifest JSON file first.".into();
+                            } else {
+                                match apps::load_registry().and_then(|mut registry| {
+                                    let message = apps::install_manifest(std::path::Path::new(self.app_manifest_path.trim()), &mut registry)?;
+                                    self.installed_apps = registry.applications;
+                                    Ok(message)
+                                }) {
+                                    Ok(message) => self.workspace_status = message,
+                                    Err(e) => self.workspace_status = format!("Could not install app: {e:#}"),
+                                }
+                            }
+                        }
+                    });
+                    for app in self.installed_apps.clone() {
+                        egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.heading(&app.manifest.name);
+                                    ui.label(egui::RichText::new(format!("{} • v{}", app.manifest.runtime.label(), app.manifest.version)).small());
+                                    ui.label(&app.manifest.description);
+                                    ui.weak(format!("Private data: {}", app.data_directory));
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if app.manifest.id != "org.honeycomb.promise-project" && ui.button("Uninstall tile").clicked() {
+                                        match apps::load_registry().and_then(|mut registry| {
+                                            apps::uninstall(&app.manifest.id, &mut registry)?;
+                                            self.installed_apps = registry.applications;
+                                            Ok(())
+                                        }) {
+                                            Ok(()) => self.workspace_status = format!("{} removed. Its app data was retained.", app.manifest.name),
+                                            Err(e) => self.workspace_status = format!("Could not uninstall tile: {e:#}"),
+                                        }
+                                    }
+                                    if ui.button(if app.manifest.id == "org.honeycomb.promise-project" { "Open Bible AI" } else { "Launch" }).clicked() {
+                                        if app.manifest.id == "org.honeycomb.promise-project" {
+                                            self.current_page = "Scripture".into();
+                                        } else if let Err(e) = apps::open_app(&app) {
+                                            self.workspace_status = format!("{}: {e:#}", app.manifest.name);
+                                        }
+                                    }
+                                });
+                            });
+                        });
+                    }
+                    ui.add_space(10.0);
+                    ui.label(egui::RichText::new("RUNTIME AVAILABILITY").small().strong().color(egui::Color32::from_rgb(104, 124, 105)));
+                    ui.label("Available now: built-in Honeycomb modules and web-app tiles (opened in your default browser).");
+                    ui.label("Planned runtime adapters: Windows compatibility (Wine), Linux containers, and Android runtime/emulation. These adapters are not installed or functional yet.");
+                    ui.separator();
                     ui.label(egui::RichText::new("HONEYCOMB MARKETPLACE").small().strong().color(egui::Color32::from_rgb(91, 133, 91)));
                     ui.heading(egui::RichText::new("My World").size(29.0).strong());
                     ui.label("A home for useful freeware, creative tools, and optional integrations.");
