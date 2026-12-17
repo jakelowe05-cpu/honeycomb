@@ -1,0 +1,8 @@
+{
+  "id": "org.honeycomb.community.element",
+  "name": "Honeycomb Community",
+  "description": "Open the federated Honeycomb community through the Element Matrix client. Choose your homeserver when signing in.",
+  "version": "1.0.0",
+  "runtime": "web",
+  "launch_url": "https://app.element.io"
+}

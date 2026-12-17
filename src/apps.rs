@@ -54,6 +54,9 @@ pub struct InstalledApp {
 pub struct AppRegistry {
     pub schema_version: u32,
     pub applications: Vec<InstalledApp>,
+    /// One-time seed marker so removing an optional integration is respected.
+    #[serde(default)]
+    pub integration_catalog_seeded: bool,
 }
 
 fn valid_id(id: &str) -> bool {
@@ -95,7 +98,7 @@ fn registry_path() -> Result<PathBuf> {
 pub fn load_registry() -> Result<AppRegistry> {
     let path = registry_path()?;
     if !path.exists() {
-        let mut registry = AppRegistry { schema_version: 1, applications: Vec::new() };
+        let mut registry = AppRegistry { schema_version: 1, applications: Vec::new(), integration_catalog_seeded: true };
         registry.applications.push(InstalledApp {
             manifest: AppManifest {
                 id: "org.honeycomb.promise-project".into(),
@@ -110,12 +113,46 @@ pub fn load_registry() -> Result<AppRegistry> {
             data_directory: "Bible AI".into(),
             source_manifest: None,
         });
+        registry.applications.push(InstalledApp {
+            manifest: AppManifest {
+                id: "org.honeycomb.community.element".into(),
+                name: "Honeycomb Community".into(),
+                description: "Federated community and messaging through the Element Matrix client. Choose your homeserver when signing in.".into(),
+                version: "1.0.0".into(),
+                runtime: RuntimeKind::Web,
+                launch_url: Some("https://app.element.io".into()),
+                entrypoint: None,
+            },
+            installed_at: chrono::Utc::now().to_rfc3339(),
+            data_directory: "applications/installed/org.honeycomb.community.element".into(),
+            source_manifest: None,
+        });
         save_registry(&registry)?;
         return Ok(registry);
     }
     let bytes = fs::read(path)?;
-    let registry: AppRegistry = serde_json::from_slice(&bytes).context("Application registry is damaged")?;
+    let mut registry: AppRegistry = serde_json::from_slice(&bytes).context("Application registry is damaged")?;
     if registry.schema_version != 1 { bail!("This application registry version is not supported."); }
+    if !registry.integration_catalog_seeded {
+        if !registry.applications.iter().any(|app| app.manifest.id == "org.honeycomb.community.element") {
+            registry.applications.push(InstalledApp {
+                manifest: AppManifest {
+                    id: "org.honeycomb.community.element".into(),
+                    name: "Honeycomb Community".into(),
+                    description: "Federated community and messaging through the Element Matrix client. Choose your homeserver when signing in.".into(),
+                    version: "1.0.0".into(),
+                    runtime: RuntimeKind::Web,
+                    launch_url: Some("https://app.element.io".into()),
+                    entrypoint: None,
+                },
+                installed_at: chrono::Utc::now().to_rfc3339(),
+                data_directory: "applications/installed/org.honeycomb.community.element".into(),
+                source_manifest: None,
+            });
+        }
+        registry.integration_catalog_seeded = true;
+        save_registry(&registry)?;
+    }
     Ok(registry)
 }
 
