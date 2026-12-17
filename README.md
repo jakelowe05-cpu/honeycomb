@@ -114,3 +114,12 @@ Honeycomb now has an initial local application registry and tile manager on the 
 ```
 
 This is a first registry/manifest milestone, not yet a universal package installer or emulator. Do not install manifests from sources you do not trust; later package formats will need signing, sandbox enforcement, runtime permission prompts, and update verification before executing third-party code.
+
+
+## Integration-first development track
+
+The next architecture step is to reuse established open-source systems rather than recreate messaging, AI serving, and encrypted replication protocols inside Honeycomb. See [the integration-first architecture](docs/INTEGRATION_FIRST_ARCHITECTURE.md) for the boundaries, security cautions, and test gates.
+
+- **Community:** an importable Element/Matrix launcher is provided at [examples/element-community.json](examples/element-community.json). It opens the Element web client; users choose a Matrix homeserver. This is not a bundled Honeycomb homeserver or a claim that community networking is already hosted by Honeycomb.
+- **Bible AI:** remains a native Honeycomb module using a user-configured local Ollama server or compatible hosted model endpoint. No AI model is bundled.
+- **Encrypted peer storage:** Syncthing is being evaluated as an adapter, but its untrusted-device encryption feature is currently marked beta/testing-only by its maintainers. It is not yet the production backup engine for Honeycomb.
