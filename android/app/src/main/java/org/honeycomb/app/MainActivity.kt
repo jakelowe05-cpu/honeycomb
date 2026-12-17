@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -21,6 +23,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+import org.json.JSONArray
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("honeycomb", MODE_PRIVATE) }
@@ -108,7 +115,7 @@ class MainActivity : Activity() {
         content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 })
         addText("EXPLORE YOUR HONEYCOMB", 11f, true)
         val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-        addTile(grid, "🏡", "My Space", "Everything that's yours.", 0xFFE9C98D.toInt()) { showProfile() }
+        addTile(grid, "🏡", "My Space", "Your personal apps and tools.", 0xFFE9C98D.toInt()) { showMySpace() }
         addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFECC8B9.toInt()) { showProfile() }
         addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFFC9D9E8.toInt()) { showFiles() }
         addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFD5E2B9.toInt()) { showBackup() }
@@ -119,6 +126,85 @@ class MainActivity : Activity() {
         content.addView(grid)
         addText("Your digital life, connected your way.", 12f)
         addText("Android local profile, files, media selection, and camera capture are available. Backup encryption and peer replication are not implemented on Android yet.", 11f)
+    }
+
+
+    private fun showMySpace() {
+        base("My Space", "Your personal apps, ready when you need them.")
+        addText("INSTALLED APPS", 11f, true)
+        val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+        addTile(grid, "📖", "Bible AI", "The Promise Project · Scripture study.", 0xFFE8D9B8.toInt()) { showBibleAi() }
+        content.addView(grid)
+        addButton("Back to home") { showHome() }
+    }
+
+    private fun showBibleAi() {
+        base("The Promise Project", "Bible AI · Scripture study and thoughtful conversation.")
+        val endpoint = EditText(this).apply {
+            hint = "OpenAI-compatible chat endpoint"
+            setText(prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions"))
+        }
+        val model = EditText(this).apply { hint = "Model"; setText(prefs.getString("bible_model", "gpt-4o-mini")) }
+        val key = EditText(this).apply { hint = "API key (session only)"; inputType = 129 }
+        addText("AI PROVIDER", 11f, true)
+        content.addView(endpoint); content.addView(model); content.addView(key)
+        addButton("Save endpoint and model") {
+            prefs.edit().putString("bible_endpoint", endpoint.text.toString().trim())
+                .putString("bible_model", model.text.toString().trim()).apply()
+            toast("Endpoint and model saved. API key is not stored.")
+        }
+        addText("CONVERSATION", 11f, true)
+        val transcript = TextView(this).apply {
+            text = "Ask a question about Scripture, faith, or a passage. Your AI provider must be reachable from this device."
+            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12)
+            background = rounded(0xFFE8EDE3.toInt(), 16f)
+        }
+        content.addView(transcript)
+        val question = EditText(this).apply { hint = "Ask a Scripture question…"; minLines = 2; gravity = Gravity.TOP }
+        content.addView(question)
+        val executor = Executors.newSingleThreadExecutor()
+        val main = Handler(Looper.getMainLooper())
+        addButton("Send to Bible AI") {
+            val q = question.text.toString().trim()
+            val apiUrl = endpoint.text.toString().trim()
+            val modelName = model.text.toString().trim()
+            val apiKey = key.text.toString().trim()
+            if (q.isBlank()) { toast("Write a question first."); return@addButton }
+            if (apiUrl.isBlank() || modelName.isBlank()) { toast("Enter an endpoint and model."); return@addButton }
+            transcript.text = transcript.text.toString() + "\n\nYou: " + q + "\n\nBible AI: Thinking…"
+            question.setText("")
+            executor.execute {
+                val answer = runCatching {
+                    val connection = URL(apiUrl).openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 60000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer " + apiKey)
+                    try {
+                        val messages = JSONArray()
+                            .put(JSONObject().put("role", "system").put("content", "You are a careful Bible study assistant. Be humble, distinguish biblical text from interpretation, never claim divine authority, and be transparent when uncertain. Do not invent quotations or citations."))
+                            .put(JSONObject().put("role", "user").put("content", q))
+                        val body = JSONObject().put("model", modelName).put("messages", messages)
+                        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                        val code = connection.responseCode
+                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                        val raw = stream.bufferedReader().use { it.readText() }
+                        if (code !in 200..299) error("Provider HTTP " + code + ": " + raw.take(400))
+                        JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").getString("content")
+                    } finally { connection.disconnect() }
+                }.fold({ it }, { "Connection error: " + (it.message ?: "Unknown error") + ". Check endpoint, model, key, and network." })
+                main.post {
+                    transcript.text = transcript.text.toString().replace("Bible AI: Thinking…", "Bible AI: " + answer)
+                }
+            }
+        }
+        addText("Configure an OpenAI-compatible chat-completions endpoint, model, and optional API key. No AI model/service is bundled. Ollama must be reachable over your local network.")
+        addText("KJV and 1 Enoch full-text search are not bundled in this Android preview yet. Check AI-generated references against the source text.")
+        addButton("Back to My Space") { showMySpace() }
+        addButton("Back to home") { showHome() }
     }
 
     private fun showProfile() {
