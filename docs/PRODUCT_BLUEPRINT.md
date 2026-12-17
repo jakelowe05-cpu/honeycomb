@@ -43,6 +43,7 @@ The desktop home screen should become a navigable tile dashboard. Tiles must ope
 6. **My World** — optional applications, tools, integrations, and community features.
 7. **My Network** — trusted devices, backup partners, and storage contributions.
 8. **Settings** — identity, security, devices, storage allowance, and preferences.
+9. **Scripture Library** — an optional, source-first research library for biblical promises, angel-human encounters, and proposed AI conduct principles.
 
 ## Backup tile
 
@@ -142,6 +143,26 @@ A modular directory/launcher for optional applications and integrations. Keep th
 - Privacy, sharing, membership, and security preferences.
 - Clear controls for export, account recovery, and deletion policies as those capabilities are implemented.
 
+## Scripture Library
+
+The Scripture Library is a distinct optional application area within Honeycomb. It should use Honeycomb's local-first storage and backup capabilities without making the research dependent on Honeycomb-specific formats.
+
+Initial sections:
+- **God's promises:** passage, translation, speaker, audience, context, conditions, category, and carefully qualified application.
+- **Angel encounters:** passage, participants, what the text records, human response, stated purpose, and interpretive notes.
+- **AI principles:** proposed modern behavior rules, supporting passages, reasoning, limitations of the analogy, and practical tests.
+
+Research safeguards:
+- Treat the 7,487 figure associated with Everek R. Storms as a historical classification to investigate, not an already verified universal count.
+- Do not turn every command, proverb, prediction, or human promise into a promise from God.
+- Do not universalize promises made to a named person or covenant community without explaining the original audience and context.
+- Clearly distinguish biblical text, historical research, interpretation, and modern ethical application.
+- Do not equate AI with angels, claim spiritual authority, or present generated text as revelation.
+- Record Bible translation provenance and licensing before adding copyrighted texts.
+- Keep the research exportable in documented, non-proprietary formats.
+
+The first desktop prototype contains a curated starter set and local search only. It is not a complete promise catalogue and does not yet generate AI answers. Android parity, a structured editable database, citations, human review workflow, and AI retrieval are future stages.
+
 ## Delivery plan
 
 Build in small, testable increments. Do not label a release complete just because it compiles.
@@ -152,7 +173,8 @@ Build in small, testable increments. Do not label a release complete just becaus
 4. **Peer storage:** authenticated peer protocol, encrypted block transfer, manifests, integrity verification, three-copy replication, repair, and restore from peers. Test with two separate devices before claiming this works.
 5. **Media:** local library and built-in playback, then optional server integrations and controlled media sharing.
 6. **Connections:** personal profiles, secure discovery, feeds, comments, communities, and messaging with explicit audience controls.
-7. **Polish and release:** Windows 10/11 and Android compatibility checks, clear onboarding, test coverage, signed/checksummed artifacts where feasible, and release notes that distinguish working from planned features.
+7. **Scripture Library foundation:** build and review the promise and angel-encounter catalogues, document AI principles with traceable biblical reasoning, and add local search before connecting any generative model.
+8. **Polish and release:** Windows 10/11 and Android compatibility checks, clear onboarding, test coverage, signed/checksummed artifacts where feasible, and release notes that distinguish working from planned features.
 
 ## Development constraints
 
