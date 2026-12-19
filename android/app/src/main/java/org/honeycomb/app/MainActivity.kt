@@ -47,8 +47,12 @@ class MainActivity : Activity() {
         showHome()
     }
 
-    private fun rounded(color: Int, radius: Float = 28f): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = radius * resources.displayMetrics.density }
+    private fun rounded(color: Int, radius: Float = 12f): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius * resources.displayMetrics.density
+            setStroke((2.5f * resources.displayMetrics.density).toInt(), 0xFF242424.toInt())
+        }
 
     private fun base(title: String, subtitle: String) {
         val root = LinearLayout(this).apply {
@@ -87,7 +91,13 @@ class MainActivity : Activity() {
     private fun addTile(grid: GridLayout, emoji: String, name: String, description: String, color: Int, action: () -> Unit) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.START; setPadding(17, 17, 15, 17)
-            background = rounded(color, 22f); isClickable = true; isFocusable = true; setOnClickListener { action() }
+            background = rounded(color, 9f); isClickable = true; isFocusable = true
+            elevation = 5f * resources.displayMetrics.density
+            setOnClickListener {
+                animate().scaleX(1.045f).scaleY(1.045f).setDuration(90).withEndAction {
+                    animate().scaleX(1f).scaleY(1f).setDuration(110).withEndAction { action() }.start()
+                }.start()
+            }
         }
         card.addView(TextView(this).apply { text = emoji; textSize = 27f; setPadding(0, 0, 0, 13) })
         card.addView(TextView(this).apply { text = name; textSize = 17f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD })
@@ -115,12 +125,12 @@ class MainActivity : Activity() {
         content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 })
         addText("EXPLORE YOUR HONEYCOMB", 11f, true)
         val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-        addTile(grid, "🏡", "My Space", "Your personal apps and tools.", 0xFFE9C98D.toInt()) { showMySpace() }
-        addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFECC8B9.toInt()) { showProfile() }
-        addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFFC9D9E8.toInt()) { showFiles() }
-        addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFD5E2B9.toInt()) { showBackup() }
-        addTile(grid, "🎬", "My Media", "Photos, music, and videos.", 0xFFDCCCE8.toInt()) { showMedia() }
-        addTile(grid, "✨", "My World", "Tools and possibilities.", 0xFFE9DDBB.toInt()) {
+        addTile(grid, "🏡", "My Space", "Your personal apps and tools.", 0xFFFFD447.toInt()) { showMySpace() }
+        addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFFF7186.toInt()) { showProfile() }
+        addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFF65C8EF.toInt()) { showFiles() }
+        addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFA9DD65.toInt()) { showBackup() }
+        addTile(grid, "🎬", "My Media", "Photos, music, and videos.", 0xFFC99CEB.toInt()) { showMedia() }
+        addTile(grid, "✨", "My World", "Tools and possibilities.", 0xFFFFA34D.toInt()) {
             showInfo("My World", "The add-on directory and integrations are still under development.")
         }
         content.addView(grid)
@@ -130,16 +140,33 @@ class MainActivity : Activity() {
 
 
     private fun showMySpace() {
-        base("My Space", "Your personal apps, ready when you need them.")
-        addText("INSTALLED APPS", 11f, true)
-        val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-        addTile(grid, "📖", "Bible AI", "The Promise Project · Scripture study.", 0xFFE8D9B8.toInt()) { showBibleAi() }
-        content.addView(grid)
+        base("My Space", "Your personal apps, tools, and projects.")
+        val project = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 18, 18, 18)
+            background = rounded(0xFFFFD447.toInt(), 9f)
+            elevation = 5f * resources.displayMetrics.density
+        }
+        project.addView(TextView(this).apply {
+            text = "✦  THE PROMISE PROJECT"
+            textSize = 19f; setTextColor(0xFF242424.toInt()); typeface = Typeface.DEFAULT_BOLD
+        })
+        project.addView(TextView(this).apply {
+            text = "Your Scripture and faith workspace. Bible AI, God's promises, angel encounters, Scripture texts, and research belong together here."
+            textSize = 13f; setTextColor(0xFF242424.toInt()); setPadding(0, 7, 0, 12)
+        })
+        project.addView(Button(this).apply {
+            text = "Open The Promise Project"; isAllCaps = false
+            setOnClickListener { showBibleAi() }
+        })
+        content.addView(project, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 })
+        addText("OTHER PERSONAL TOOLS", 11f, true)
+        addText("Your personal apps and tools will appear here as they are added.")
         addButton("Back to home") { showHome() }
     }
 
     private fun showBibleAi() {
-        base("The Promise Project", "Bible AI · Scripture study and thoughtful conversation.")
+        base("The Promise Project", "One workspace for Bible AI, Scripture study, promises, and research.")
         val endpoint = EditText(this).apply {
             hint = "OpenAI-compatible chat endpoint"
             setText(prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions"))
