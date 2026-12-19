@@ -181,16 +181,14 @@ impl eframe::App for HoneycombApp {
                     ui.label(egui::RichText::new("Your people. Your memories. Your digital home.").size(16.0).color(egui::Color32::from_rgb(105, 116, 105)));
                     ui.add_space(12.0);
 
-                    // Put the Promise Project first so it is visible without scrolling,
-                    // including on shorter displays where the bottom tile row may be clipped.
+                    // The Promise Project lives inside My Space, not as a standalone home tile.
                     let tiles = [
-                        ("✝", "Bible AI", "The Promise Project · Scripture study.", egui::Color32::from_rgb(190, 211, 190), "Scripture"),
-                        ("⌂", "My Space", "Everything that's yours.", egui::Color32::from_rgb(218, 178, 112), "My Space"),
-                        ("♡", "My People", "Friends, family and community.", egui::Color32::from_rgb(225, 187, 171), "People"),
-                        ("▤", "My Files", "Your digital belongings.", egui::Color32::from_rgb(174, 199, 218), "Files"),
-                        ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(193, 211, 157), "Backup"),
-                        ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(204, 184, 218), "Media"),
-                        ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(226, 211, 164), "Applications"),
+                        ("⌂", "My Space", "Everything that's yours.", egui::Color32::from_rgb(255, 205, 55), "My Space"),
+                        ("♡", "My People", "Friends, family and community.", egui::Color32::from_rgb(255, 105, 125), "People"),
+                        ("▤", "My Files", "Your digital belongings.", egui::Color32::from_rgb(75, 190, 235), "Files"),
+                        ("✧", "My Protection", "Keep what matters safe.", egui::Color32::from_rgb(160, 220, 90), "Backup"),
+                        ("♫", "My Media", "Music, movies and memories.", egui::Color32::from_rgb(190, 135, 235), "Media"),
+                        ("✿", "My World", "Discover tools and possibilities.", egui::Color32::from_rgb(255, 155, 55), "Applications"),
                     ];
                     let gap = 12.0;
                     let width = ui.available_width().max(220.0);
@@ -209,18 +207,20 @@ impl eframe::App for HoneycombApp {
                                     [tile_width, tile_height],
                                     egui::Button::new(label)
                                         .fill(*fill)
-                                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(70, 80, 65, 35)))
-                                        .rounding(egui::Rounding::same(16.0))
+                                        .stroke(egui::Stroke::new(2.5, egui::Color32::from_rgb(35, 35, 35)))
+                                        .rounding(egui::Rounding::same(8.0))
                                 );
                                 if response.clicked() { self.current_page = (*destination).into(); }
                                 if (index + 1) % columns == 0 { ui.end_row(); }
                             }
                         });
-                    if !self.installed_apps.is_empty() {
+                    let home_apps: Vec<_> = self.installed_apps.iter()
+                        .filter(|app| app.manifest.id != "org.honeycomb.promise-project").cloned().collect();
+                    if !home_apps.is_empty() {
                         ui.add_space(12.0);
                         ui.label(egui::RichText::new("YOUR INSTALLED APPLICATIONS").small().strong().color(egui::Color32::from_rgb(94, 128, 100)));
                         ui.horizontal_wrapped(|ui| {
-                            for app in self.installed_apps.clone() {
+                            for app in home_apps {
                                 if ui.button(format!("{}  →", app.manifest.name)).clicked() {
                                     if app.manifest.id == "org.honeycomb.promise-project" {
                                         self.current_page = "Scripture".into();
@@ -263,6 +263,21 @@ impl eframe::App for HoneycombApp {
                     ui.heading(egui::RichText::new("My Space").size(29.0));
                     ui.label("The things that make your Honeycomb yours.");
                     ui.add_space(18.0);
+                    egui::Frame::none()
+                        .fill(egui::Color32::from_rgb(255, 215, 70))
+                        .stroke(egui::Stroke::new(3.0, egui::Color32::from_rgb(35, 35, 35)))
+                        .rounding(egui::Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(18.0))
+                        .show(ui, |ui| {
+                            ui.heading(egui::RichText::new("✦  THE PROMISE PROJECT").size(19.0).strong());
+                            ui.label("Your Scripture and faith workspace — all its tools live together here.");
+                            ui.label("Bible AI conversation  •  God's promises  •  angel encounters  •  Scripture library  •  research");
+                            if ui.button("Open The Promise Project  →").clicked() {
+                                self.scripture_section = "Chat".into();
+                                self.current_page = "Scripture".into();
+                            }
+                        });
+                    ui.add_space(14.0);
                     egui::Grid::new("my_space_sections").num_columns(2).spacing([14.0, 14.0]).show(ui, |ui| {
                         for (name, description, destination) in [
                             ("Backups", "Protect folders and restore earlier snapshots.", "Backup"),
@@ -965,7 +980,8 @@ impl eframe::App for HoneycombApp {
                             }
                         }
                     });
-                    for app in self.installed_apps.clone() {
+                    for app in self.installed_apps.clone().into_iter()
+                        .filter(|app| app.manifest.id != "org.honeycomb.promise-project") {
                         egui::Frame::group(ui.style()).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.vertical(|ui| {
