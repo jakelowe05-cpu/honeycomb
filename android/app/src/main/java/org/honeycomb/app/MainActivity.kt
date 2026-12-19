@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var selectedFolder: Uri? = null
     private var cameraUri: Uri? = null
+    private var bibleApiKey: String = ""
     private val filesRoot by lazy { File(filesDir, "Honeycomb/Files").apply { mkdirs() } }
 
     private val ink = 0xFF26372D.toInt()
@@ -166,74 +167,67 @@ class MainActivity : Activity() {
     }
 
     private fun showBibleAi() {
-        base("The Promise Project", "One workspace for Bible AI, Scripture study, promises, and research.")
-        val endpoint = EditText(this).apply {
-            hint = "OpenAI-compatible chat endpoint"
-            setText(prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions"))
-        }
+        base("The Promise Project", "A place to ask, explore, and understand Scripture.")
+        val endpoint = EditText(this).apply { hint = "AI service address"; setText(prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions")) }
         val model = EditText(this).apply { hint = "Model"; setText(prefs.getString("bible_model", "gpt-4o-mini")) }
-        val key = EditText(this).apply { hint = "API key (session only)"; inputType = 129 }
-        addText("AI PROVIDER", 11f, true)
-        content.addView(endpoint); content.addView(model); content.addView(key)
-        addButton("Save endpoint and model") {
-            prefs.edit().putString("bible_endpoint", endpoint.text.toString().trim())
-                .putString("bible_model", model.text.toString().trim()).apply()
-            toast("Endpoint and model saved. API key is not stored.")
-        }
-        addText("CONVERSATION", 11f, true)
+        val key = EditText(this).apply { hint = "API key (session only)"; inputType = 129; setText(bibleApiKey) }
         val transcript = TextView(this).apply {
-            text = "Ask a question about Scripture, faith, or a passage. Your AI provider must be reachable from this device."
-            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12)
-            background = rounded(0xFFE8EDE3.toInt(), 16f)
+            text = "Welcome. Ask anything about the Bible, faith, a passage, or a question you are working through. We will explore it together."
+            textSize = 16f; setTextColor(ink); setPadding(14, 14, 14, 14); background = rounded(0xFFFFFDF5.toInt(), 12f)
         }
         content.addView(transcript)
-        val question = EditText(this).apply { hint = "Ask a Scripture question…"; minLines = 2; gravity = Gravity.TOP }
+        val question = EditText(this).apply { hint = "What is on your mind?"; minLines = 2; gravity = Gravity.TOP }
         content.addView(question)
         val executor = Executors.newSingleThreadExecutor()
         val main = Handler(Looper.getMainLooper())
-        addButton("Send to Bible AI") {
+        val conversation = mutableListOf<Pair<String, String>>()
+        addButton("Send") {
             val q = question.text.toString().trim()
-            val apiUrl = endpoint.text.toString().trim()
-            val modelName = model.text.toString().trim()
-            val apiKey = key.text.toString().trim()
-            if (q.isBlank()) { toast("Write a question first."); return@addButton }
-            if (apiUrl.isBlank() || modelName.isBlank()) { toast("Enter an endpoint and model."); return@addButton }
-            transcript.text = transcript.text.toString() + "\n\nYou: " + q + "\n\nBible AI: Thinking…"
+            val apiUrl = prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions") ?: ""
+            val modelName = prefs.getString("bible_model", "gpt-4o-mini") ?: ""
+            val apiKey = bibleApiKey
+            if (q.isBlank()) { toast("Type a message first."); return@addButton }
+            transcript.text = transcript.text.toString() + "\n\nYou: " + q + "\n\nThe Promise Project: Thinking…"
             question.setText("")
             executor.execute {
                 val answer = runCatching {
                     val connection = URL(apiUrl).openConnection() as HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 60000
-                    connection.doOutput = true
+                    connection.requestMethod = "POST"; connection.connectTimeout = 15000; connection.readTimeout = 60000; connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json")
                     if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer " + apiKey)
                     try {
-                        val messages = JSONArray()
-                            .put(JSONObject().put("role", "system").put("content", "You are a careful Bible study assistant. Be humble, distinguish biblical text from interpretation, never claim divine authority, and be transparent when uncertain. Do not invent quotations or citations."))
-                            .put(JSONObject().put("role", "user").put("content", q))
+                        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", "You are the conversational Scripture guide inside The Promise Project. Be warm, direct, thoughtful, and easy to talk to. Answer the user’s actual question first; do not turn ordinary questions into onboarding, setup instructions, questionnaires, or repeated follow-up questions. Ask for clarification only when truly necessary. Keep answers clear and reasonably concise unless the user asks for depth. Distinguish Scripture from interpretation, give accurate references when known, never invent quotations, and never claim to speak for God."))
+                        conversation.takeLast(12).forEach { (role, text) -> messages.put(JSONObject().put("role", role).put("content", text)) }
+                        messages.put(JSONObject().put("role", "user").put("content", q))
                         val body = JSONObject().put("model", modelName).put("messages", messages)
                         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                         val code = connection.responseCode
                         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                         val raw = stream.bufferedReader().use { it.readText() }
-                        if (code !in 200..299) error("Provider HTTP " + code + ": " + raw.take(400))
-                        JSONObject(raw).getJSONArray("choices").getJSONObject(0)
-                            .getJSONObject("message").getString("content")
+                        if (code !in 200..299) error("AI service returned HTTP " + code + ".")
+                        JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
                     } finally { connection.disconnect() }
-                }.fold({ it }, { "Connection error: " + (it.message ?: "Unknown error") + ". Check endpoint, model, key, and network." })
+                }.fold({ it }, { "I could not connect to the AI service. Open AI connection to check the service address, model, and key." })
                 main.post {
-                    transcript.text = transcript.text.toString().replace("Bible AI: Thinking…", "Bible AI: " + answer)
+                    conversation.add("user" to q); conversation.add("assistant" to answer)
+                    transcript.text = transcript.text.toString().replace("The Promise Project: Thinking…", "The Promise Project: " + answer)
                 }
             }
         }
-        addText("Configure an OpenAI-compatible chat-completions endpoint, model, and optional API key. No AI model/service is bundled. Ollama must be reachable over your local network.")
-        addText("KJV and 1 Enoch full-text search are not bundled in this Android preview yet. Check AI-generated references against the source text.")
+        addButton("AI connection") {
+            val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 4); addView(endpoint); addView(model); addView(key) }
+            AlertDialog.Builder(this).setTitle("AI connection")
+                .setMessage("Connect your preferred AI service once. The main screen stays focused on conversation.")
+                .setView(panel).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save") { _, _ ->
+                    prefs.edit().putString("bible_endpoint", endpoint.text.toString().trim()).putString("bible_model", model.text.toString().trim()).apply()
+                    bibleApiKey = key.text.toString().trim(); toast("AI connection saved. Your API key stays in this session only.")
+                }.show()
+        }
+        addText("The AI service is not bundled with this preview. Connect an OpenAI-compatible service once using AI connection.")
         addButton("Back to My Space") { showMySpace() }
         addButton("Back to home") { showHome() }
     }
-
     private fun showProfile() {
         base("My Profile", "Your personal Honeycomb identity on this device.")
         val name = EditText(this).apply { hint = "Display name"; setText(prefs.getString("profile_name", "")) }
