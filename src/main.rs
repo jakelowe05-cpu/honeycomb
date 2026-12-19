@@ -740,25 +740,25 @@ impl eframe::App for HoneycombApp {
                         .hint_text("Search topics, people, references or words…")
                         .desired_width(ui.available_width().min(520.0)));
                     if self.scripture_section == "Chat" {
-                        ui.heading("Talk through Scripture");
+                        ui.heading("What would you like to talk about?");
                         ui.label("The Promise Project combines Scripture retrieval with an AI model. The AI follows the project's truthfulness, context, humility, and non-coercion principles.");
-                        ui.group(|ui| {
-                            ui.label("AI endpoint (OpenAI-compatible)");
+                        ui.collapsing("AI connection settings", |ui| {
+                            ui.label("AI service address");
                             ui.add(egui::TextEdit::singleline(&mut self.ai_endpoint).desired_width(f32::INFINITY));
-                            ui.label("Model name");
+                            ui.label("Model");
                             ui.text_edit_singleline(&mut self.ai_model);
-                            ui.label("API key (optional for local Ollama; kept in memory only and never saved with your conversation)");
+                            ui.label("API key (optional for local Ollama; held in memory only)");
                             ui.add(egui::TextEdit::singleline(&mut self.ai_api_key).password(true).desired_width(f32::INFINITY));
-                            ui.weak("Local default: Ollama at http://127.0.0.1:11434/v1/chat/completions with model qwen2.5:7b. You must have Ollama and that model installed. For a hosted provider, enter its OpenAI-compatible endpoint, model, and API key.");
+                            ui.weak("Connect an OpenAI-compatible service here. The AI model is not bundled with Honeycomb.");
                         });
                         ui.horizontal_wrapped(|ui| {
                             ui.add(egui::TextEdit::singleline(&mut self.ai_question)
-                                .hint_text("Ask a question about Scripture, promises, suffering, forgiveness…")
+                                .hint_text("Type your message…")
                                 .desired_width((ui.available_width() - 110.0).max(160.0)));
-                            if ui.add_enabled(!self.ai_busy, egui::Button::new(if self.ai_busy { "Thinking…" } else { "Ask Bible AI" })).clicked() {
+                            if ui.add_enabled(!self.ai_busy, egui::Button::new(if self.ai_busy { "Thinking…" } else { "Send" })).clicked() {
                                 let question = self.ai_question.trim().to_string();
                                 if question.is_empty() {
-                                    self.ai_status = "Enter a question first.".into();
+                                    self.ai_status = "Type a message first.".into();
                                 } else {
                                     self.ai_messages.push(scripture_ai::ChatMessage { role: "user".into(), content: question.clone() });
                                     if let Err(e) = scripture_ai::save_history(&self.ai_messages) {
