@@ -58,3 +58,11 @@ jobs:
             Honeycomb-SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish permanent versioned download
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" Honeycomb-Windows-x64.exe Honeycomb-Windows-x64.zip Honeycomb-SHA256SUMS.txt --title "Honeycomb ${{ github.ref_name }}" --generate-notes
