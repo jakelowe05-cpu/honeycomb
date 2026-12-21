@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -21,6 +23,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+import org.json.JSONArray
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("honeycomb", MODE_PRIVATE) }
@@ -28,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var selectedFolder: Uri? = null
     private var cameraUri: Uri? = null
+    private var bibleApiKey: String = ""
     private val filesRoot by lazy { File(filesDir, "Honeycomb/Files").apply { mkdirs() } }
 
     private val ink = 0xFF26372D.toInt()
@@ -40,8 +48,12 @@ class MainActivity : Activity() {
         showHome()
     }
 
-    private fun rounded(color: Int, radius: Float = 28f): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = radius * resources.displayMetrics.density }
+    private fun rounded(color: Int, radius: Float = 12f): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius * resources.displayMetrics.density
+            setStroke((2.5f * resources.displayMetrics.density).toInt(), 0xFF242424.toInt())
+        }
 
     private fun base(title: String, subtitle: String) {
         val root = LinearLayout(this).apply {
@@ -80,7 +92,13 @@ class MainActivity : Activity() {
     private fun addTile(grid: GridLayout, emoji: String, name: String, description: String, color: Int, action: () -> Unit) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.START; setPadding(17, 17, 15, 17)
-            background = rounded(color, 22f); isClickable = true; isFocusable = true; setOnClickListener { action() }
+            background = rounded(color, 9f); isClickable = true; isFocusable = true
+            elevation = 5f * resources.displayMetrics.density
+            setOnClickListener {
+                animate().scaleX(1.045f).scaleY(1.045f).setDuration(90).withEndAction {
+                    animate().scaleX(1f).scaleY(1f).setDuration(110).withEndAction { action() }.start()
+                }.start()
+            }
         }
         card.addView(TextView(this).apply { text = emoji; textSize = 27f; setPadding(0, 0, 0, 13) })
         card.addView(TextView(this).apply { text = name; textSize = 17f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD })
@@ -108,12 +126,12 @@ class MainActivity : Activity() {
         content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 })
         addText("EXPLORE YOUR HONEYCOMB", 11f, true)
         val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-        addTile(grid, "🏡", "My Space", "Everything that's yours.", 0xFFE9C98D.toInt()) { showProfile() }
-        addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFECC8B9.toInt()) { showProfile() }
-        addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFFC9D9E8.toInt()) { showFiles() }
-        addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFD5E2B9.toInt()) { showBackup() }
-        addTile(grid, "🎬", "My Media", "Photos, music, and videos.", 0xFFDCCCE8.toInt()) { showMedia() }
-        addTile(grid, "✨", "My World", "Tools and possibilities.", 0xFFE9DDBB.toInt()) {
+        addTile(grid, "🏡", "My Space", "Your personal apps and tools.", 0xFFFFD447.toInt()) { showMySpace() }
+        addTile(grid, "💛", "My People", "Your profile and identity.", 0xFFFF7186.toInt()) { showProfile() }
+        addTile(grid, "📁", "My Files", "Create and manage documents.", 0xFF65C8EF.toInt()) { showFiles() }
+        addTile(grid, "🛡️", "My Protection", "Keep what matters safe.", 0xFFA9DD65.toInt()) { showBackup() }
+        addTile(grid, "🎬", "My Media", "Photos, music, and videos.", 0xFFC99CEB.toInt()) { showMedia() }
+        addTile(grid, "✨", "My World", "Tools and possibilities.", 0xFFFFA34D.toInt()) {
             showInfo("My World", "The add-on directory and integrations are still under development.")
         }
         content.addView(grid)
@@ -121,6 +139,95 @@ class MainActivity : Activity() {
         addText("Android local profile, files, media selection, and camera capture are available. Backup encryption and peer replication are not implemented on Android yet.", 11f)
     }
 
+
+    private fun showMySpace() {
+        base("My Space", "Your personal apps, tools, and projects.")
+        val project = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 18, 18, 18)
+            background = rounded(0xFFFFD447.toInt(), 9f)
+            elevation = 5f * resources.displayMetrics.density
+        }
+        project.addView(TextView(this).apply {
+            text = "✦  THE PROMISE PROJECT"
+            textSize = 19f; setTextColor(0xFF242424.toInt()); typeface = Typeface.DEFAULT_BOLD
+        })
+        project.addView(TextView(this).apply {
+            text = "Your Scripture and faith workspace. Bible AI, God's promises, angel encounters, Scripture texts, and research belong together here."
+            textSize = 13f; setTextColor(0xFF242424.toInt()); setPadding(0, 7, 0, 12)
+        })
+        project.addView(Button(this).apply {
+            text = "Open The Promise Project"; isAllCaps = false
+            setOnClickListener { showBibleAi() }
+        })
+        content.addView(project, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 })
+        addText("OTHER PERSONAL TOOLS", 11f, true)
+        addText("Your personal apps and tools will appear here as they are added.")
+        addButton("Back to home") { showHome() }
+    }
+
+    private fun showBibleAi() {
+        base("The Promise Project", "A place to ask, explore, and understand Scripture.")
+        val endpoint = EditText(this).apply { hint = "AI service address"; setText(prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions")) }
+        val model = EditText(this).apply { hint = "Model"; setText(prefs.getString("bible_model", "gpt-4o-mini")) }
+        val key = EditText(this).apply { hint = "API key (session only)"; inputType = 129; setText(bibleApiKey) }
+        val transcript = TextView(this).apply {
+            text = "Welcome. Ask anything about the Bible, faith, a passage, or a question you are working through. We will explore it together."
+            textSize = 16f; setTextColor(ink); setPadding(14, 14, 14, 14); background = rounded(0xFFFFFDF5.toInt(), 12f)
+        }
+        content.addView(transcript)
+        val question = EditText(this).apply { hint = "What is on your mind?"; minLines = 2; gravity = Gravity.TOP }
+        content.addView(question)
+        val executor = Executors.newSingleThreadExecutor()
+        val main = Handler(Looper.getMainLooper())
+        val conversation = mutableListOf<Pair<String, String>>()
+        addButton("Send") {
+            val q = question.text.toString().trim()
+            val apiUrl = prefs.getString("bible_endpoint", "https://api.openai.com/v1/chat/completions") ?: ""
+            val modelName = prefs.getString("bible_model", "gpt-4o-mini") ?: ""
+            val apiKey = bibleApiKey
+            if (q.isBlank()) { toast("Type a message first."); return@addButton }
+            transcript.text = transcript.text.toString() + "\n\nYou: " + q + "\n\nThe Promise Project: Thinking…"
+            question.setText("")
+            executor.execute {
+                val answer = runCatching {
+                    val connection = URL(apiUrl).openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"; connection.connectTimeout = 15000; connection.readTimeout = 60000; connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer " + apiKey)
+                    try {
+                        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", "You are the conversational Scripture guide inside The Promise Project. Be warm, direct, thoughtful, and easy to talk to. Answer the user’s actual question first; do not turn ordinary questions into onboarding, setup instructions, questionnaires, or repeated follow-up questions. Ask for clarification only when truly necessary. Keep answers clear and reasonably concise unless the user asks for depth. Distinguish Scripture from interpretation, give accurate references when known, never invent quotations, and never claim to speak for God."))
+                        conversation.takeLast(12).forEach { (role, text) -> messages.put(JSONObject().put("role", role).put("content", text)) }
+                        messages.put(JSONObject().put("role", "user").put("content", q))
+                        val body = JSONObject().put("model", modelName).put("messages", messages)
+                        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                        val code = connection.responseCode
+                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                        val raw = stream.bufferedReader().use { it.readText() }
+                        if (code !in 200..299) error("AI service returned HTTP " + code + ".")
+                        JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+                    } finally { connection.disconnect() }
+                }.fold({ it }, { "I could not connect to the AI service. Open AI connection to check the service address, model, and key." })
+                main.post {
+                    conversation.add("user" to q); conversation.add("assistant" to answer)
+                    transcript.text = transcript.text.toString().replace("The Promise Project: Thinking…", "The Promise Project: " + answer)
+                }
+            }
+        }
+        addButton("AI connection") {
+            val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 4); addView(endpoint); addView(model); addView(key) }
+            AlertDialog.Builder(this).setTitle("AI connection")
+                .setMessage("Connect your preferred AI service once. The main screen stays focused on conversation.")
+                .setView(panel).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save") { _, _ ->
+                    prefs.edit().putString("bible_endpoint", endpoint.text.toString().trim()).putString("bible_model", model.text.toString().trim()).apply()
+                    bibleApiKey = key.text.toString().trim(); toast("AI connection saved. Your API key stays in this session only.")
+                }.show()
+        }
+        addText("The AI service is not bundled with this preview. Connect an OpenAI-compatible service once using AI connection.")
+        addButton("Back to My Space") { showMySpace() }
+        addButton("Back to home") { showHome() }
+    }
     private fun showProfile() {
         base("My Profile", "Your personal Honeycomb identity on this device.")
         val name = EditText(this).apply { hint = "Display name"; setText(prefs.getString("profile_name", "")) }
