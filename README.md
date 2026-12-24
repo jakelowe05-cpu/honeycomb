@@ -1,79 +1,49 @@
 # Honeycomb
 ### Your devices. Your people. Your own digital world.
 
-**Honeycomb is a free, decentralized personal digital ecosystem designed to put people back in control of their digital lives.**
+**Honeycomb is a free, open-source project exploring a more personal, decentralized way to protect and manage digital life.**
 
-Today, most of our digital lives depend on a handful of large companies. Our files, photos, documents, communications, and personal information are scattered across services we don't own or control. Honeycomb is built around a different idea: what if we could build our own digital world using the devices and people we already trust?
+The idea is simple: people should have more control over their own files, devices, identity, and the tools they use. Instead of putting everything in one company's cloud, Honeycomb aims to let people build a trusted network around devices they control.
 
-With Honeycomb, your computer becomes your personal space. Your friends and family can connect their own Honeycomb installations, creating a trusted network where devices can help protect one another's information.
+## What is available today
 
-## Your own personal space
+The current codebase is an early Windows desktop prototype. It includes:
 
-Every person gets their own Honeycomb environment: a place for their files, media, applications, personal information, and community.
+- Local encrypted folder snapshots.
+- Automatic change detection and backup while the app is running.
+- Snapshot history and restore to a selected folder.
+- A locally stored device identity protected by a passphrase.
+- Experimental direct pairing between two Honeycomb devices.
 
-The goal is to make technology feel less like managing a collection of services and more like having a welcoming digital home.
+**Important:** pairing is not the same as backup replication. The current prototype does not yet provide automatic encrypted backup storage on friends' devices, storage reservations, a complete friend-management portal, or a production-ready peer recovery network. It has not undergone an independent security audit. Do not rely on it as your only backup.
 
-Your home screen is organized around six simple areas:
+## The bigger Honeycomb idea
 
-- **My Space** — Your personal home and digital environment.
-- **My People** — Friends, family, and trusted connections.
-- **My Files** — Your documents, folders, and personal content.
-- **My Protection** — Your encrypted backup and recovery system.
-- **My Media** — Your personal music, video, and media library.
-- **My World** — A place for applications, tools, integrations, and community features.
+The long-term goal is a welcoming personal digital home with areas for:
 
-## A network that protects its own
+- **My Space** — a personal home for apps and tools.
+- **My People** — friends, family, and trusted connections.
+- **My Files** — documents and personal content.
+- **My Protection** — encrypted backup and recovery.
+- **My Media** — personal music and video libraries.
+- **My World** — applications, integrations, and community spaces.
 
-One of Honeycomb's central ideas is that people can help protect one another's digital lives.
+We also want to explore a trusted-device backup mesh: people contribute agreed storage to protect one another's encrypted data. That network, along with Android support and the planned Bible AI tool inside My Space, remains future development—not a feature of the current Windows prototype.
 
-Instead of relying on a traditional cloud-storage company, users can contribute available storage on their own devices to a trusted backup network.
+## Get involved
 
-For example, you could reserve storage on your computer for a friend's encrypted backup, while that friend reserves storage on their computer for yours.
+Honeycomb is free to use and open to contributors. We are looking for developers, security-minded reviewers, and practical testers who can help shape the project.
 
-Files are encrypted before being transferred. Other devices store protected copies rather than receiving automatic access to the original contents.
+- Browse the source: https://github.com/jakelowe05-cpu/honeycomb
+- Report bugs or suggest features: https://github.com/jakelowe05-cpu/honeycomb/issues
+- Follow development and Windows builds: https://github.com/jakelowe05-cpu/honeycomb/actions
 
-The intended system will support:
+When a Windows build finishes successfully, download the `Honeycomb-Windows-x64` artifact from its Actions run. Tagged, tested releases will also be published on the Releases page: https://github.com/jakelowe05-cpu/honeycomb/releases
 
-- Scheduled backups, with a weekly schedule and manual backup options.
-- Encrypted storage on trusted friends' devices.
-- Storage allocation and capacity planning when adding friends.
-- Multiple backup copies across separate devices.
-- Backup verification, recovery, and restoration.
-- Automatic retries when devices are temporarily unavailable.
-- The ability to add or remove trusted devices and manage their storage contributions.
+## Safety before testing
 
-The long-term goal is to make personal data recovery possible even if a computer is lost, damaged, stolen, or replaced.
+Use non-critical test files first. Keep a separate backup of anything important. Choose a strong, unique passphrase and do not share it. Test restoring a snapshot before trusting the backup process. Pair only with a device you control or explicitly trust.
 
-## Your network, your rules
+Honeycomb is a work in progress. The goal is to build it in the open, make it easy to replicate, and keep control in the hands of the people who use it.
 
-Honeycomb is intended to be decentralized and open source. Users should be able to run their own installations, connect directly where possible, and choose which people and devices they trust.
-
-Networking infrastructure may help devices find one another or establish connections when direct connections are difficult. That infrastructure should not become a place where users' personal files are stored or exposed.
-
-Security, encryption, identity, permissions, and backup control belong at the application level. A networking relay should only help move encrypted data between devices.
-
-## More than backup
-
-Backup is the foundation, not the entire destination.
-
-Honeycomb is intended to grow into a broader personal digital environment, bringing together:
-
-- Personal files and document management.
-- Music and video libraries.
-- Contacts and calendar information.
-- Trusted social spaces and community interaction.
-- Messaging and sharing.
-- Useful applications and integrations.
-- Tools that let people use their own devices and resources more independently.
-
-The aim is not to recreate every large technology company. It is to give people a practical, open alternative that they can own, understand, share, and improve.
-
-## The bigger idea
-
-**Honeycomb is about turning individual devices into a network of people helping people.**
-
-Rather than asking everyone to trust a company with their digital lives, Honeycomb aims to let people build a system around their own devices and the people they trust.
-
-Free to use. Open to build upon. Designed to belong to its users.
-
-**Your devices. Your people. Your Honeycomb.**
+**Free to use. Open to build upon. Your devices. Your people. Your Honeycomb.**
